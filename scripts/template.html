@@ -84,6 +84,16 @@
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
   #toast.show{opacity:1} #toast.err{background:var(--err);color:#fff}
   .saving{font-size:12px;color:var(--mute)}
+  body.boardmode main{max-width:min(1880px,100%)}
+  .board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:10px}
+  .board .col{flex:1 0 320px;max-width:520px;min-width:300px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 8px 8px}
+  .board .col h3{margin:0 -8px 8px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);border-radius:12px 12px 0 0;z-index:1}
+  .board .list{max-height:calc(100vh - 260px);overflow-y:auto}
+  .board .row{padding:7px 8px;gap:8px}
+  .board .acts{flex-direction:column;opacity:.5}
+  .board .acts button{font-size:13px;padding:1px 3px}
+  .board .act{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .viewbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
   .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
   .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
   .lk b{font-weight:600} .lk a{font-size:12.5px} .lk .x{border:0;background:none;color:var(--mute);cursor:pointer;padding:0 2px;font-size:13px;display:none}
@@ -114,7 +124,7 @@
   </div>
 
   <div class="tabs" id="tabs"></div>
-  <div class="bar"><input type="search" id="q" placeholder="搜尋標題、Jira key、備註、等誰…"><span id="srcBtns"></span></div>
+  <div class="bar"><input type="search" id="q" placeholder="搜尋標題、Jira key、備註、等誰…"><span id="srcBtns"></span><button class="viewbtn" id="btnView"></button></div>
   <div id="out"></div>
 </main>
 
@@ -302,6 +312,7 @@ function setSaving(){$('saving').textContent=pending?'儲存中…':(docLive?'�
 
 /* ---------- views ---------- */
 let tab=store.get('pd-tab')||'today', srcF=store.get('pd-src')||'', q='';
+let board=store.get('pd-board')!=='0';   // groups side by side (default) or stacked
 const isOpen=r=>!r.done;
 const awake=r=>!r.snooze||r.snooze<=TODAY;
 const VIEWS={
@@ -370,6 +381,8 @@ function matchQ(r){
 }
 function render(){
   renderLinks();
+  document.body.classList.toggle('boardmode',board);
+  $('btnView').textContent=board?'▤ 改成直向':'▥ 改成橫向';
   const all=records();
   const base=all.filter(r=>(!srcF||r.src===srcF)&&matchQ(r));
   $('tabs').innerHTML=Object.entries(VIEWS).map(([k,v])=>{
@@ -385,7 +398,8 @@ function render(){
   const groups=[...gm.values()];
   if(tab==='all'){const ord=Object.values(SRC);groups.sort((a,b)=>ord.indexOf(a.g)-ord.indexOf(b.g))}
   if(tab==='wait')groups.sort((a,b)=>b.rows.length-a.rows.length||a.g.localeCompare(b.g));
-  $('out').innerHTML=groups.map(g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(rowHtml).join('')}</div>`).join('');
+  const sec=g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(rowHtml).join('')}</div>`;
+  $('out').innerHTML=board&&groups.length>1?`<div class="board">${groups.map(g=>`<div class="col">${sec(g)}</div>`).join('')}</div>`:groups.map(sec).join('');
 }
 function renderBanners(){
   const b=[];
@@ -490,6 +504,7 @@ $('btnUpdate').onclick=async()=>{
     toast('等太久了，請稍後重新整理',true);
   }finally{btn.disabled=false;btn.textContent='⟳ 更新資料'}
 };
+$('btnView').onclick=()=>{board=!board;store.set('pd-board',board?'1':'0');render()};
 $('btnTheme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('pd-theme',t)};
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('qa').focus()}});
 let tt;function toast(m,err){const t=$('toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',err?4500:2200)}
