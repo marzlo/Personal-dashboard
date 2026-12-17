@@ -26,8 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JIRA_SITE: mobiledrivetech.atlassian.net
-      # 直接從 Jira 撈「指派給我、還沒完成」的票。currentUser() = JIRA_EMAIL 那個帳號。
-      MY_JQL: 'assignee = currentUser() AND statusCategory != Done ORDER BY duedate ASC, updated DESC'
+      # 直接從 Jira 撈「指派給我、還沒完成」的票。currentUser() = JIRA_EMAIL 那個帳號。不要 R1L 專案的票。
+      MY_JQL: 'assignee = currentUser() AND statusCategory != Done AND project != R1L ORDER BY duedate ASC, updated DESC'
+      # 摘要符合這個 regex 的 Jira 票不列入（SWE2 / SWE3 / SWE5 這類 CPAA 開發追蹤票，看 CPAA dashboard 就好）
+      MY_EXCLUDE_SUMMARY: 'SWE\s*\d'
       SYS2_DAYS: '3'
     steps:
       - uses: actions/checkout@v4

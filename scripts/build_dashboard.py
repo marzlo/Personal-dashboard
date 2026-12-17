@@ -133,7 +133,16 @@ def cpaa_items(cpaa, keys):
     return out
 
 
+# Jira tickets whose summary matches this are left out (SWE2 / SWE3 / SWE5 tracking tickets)
+MY_EXCLUDE_SUMMARY = os.environ.get("MY_EXCLUDE_SUMMARY", r"SWE\s*\d")
+
+
 def jira_items(issues):
+    if MY_EXCLUDE_SUMMARY:
+        rx = re.compile(MY_EXCLUDE_SUMMARY, re.I)
+        before = len(issues)
+        issues = [i for i in issues if not rx.search(i.get("summary") or "")]
+        print(f"Jira: {before - len(issues)} of {before} left out by MY_EXCLUDE_SUMMARY")
     return [{"id": f"jira:{i['key']}", "src": "jira", "key": i["key"], "title": i.get("summary", ""),
              "due": i.get("due", ""), "prio": PRIO_MAP.get((i.get("priority") or "").lower(), ""),
              "status": i.get("status", ""), "tag": i.get("type", ""), "url": jira_url(i["key"])}
