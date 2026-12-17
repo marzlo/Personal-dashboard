@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leyo 個人待辦</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1f2328;--mute:#656d76;--line:#d8dee4;--blue:#0969da;--soft:#eef4fd;
+        --done:#1a7f37;--warn:#bf8700;--err:#cf222e;--pin:#8250df;color-scheme:light;--shadow:rgba(0,0,0,.12);
+        --s-me:#57606a;--s-jira:#0969da;--s-rar:#bc4c00;--s-sys2:#1a7f37;--s-cpaa:#8250df}
+  html[data-theme=dark]{color-scheme:dark;--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mute:#9da7b3;--line:#30363d;--blue:#4493f8;--soft:#15233a;
+        --done:#3fb950;--warn:#d29922;--err:#ff7b72;--pin:#bc8cff;--shadow:rgba(0,0,0,.5);
+        --s-me:#9da7b3;--s-jira:#58a6ff;--s-rar:#f0883e;--s-sys2:#56d364;--s-cpaa:#bc8cff}
+  html[data-theme=dark] dialog::backdrop{background:rgba(0,0,0,.6)}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,"Segoe UI","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:1100px;margin:0 auto;padding:16px 16px 48px}
+  a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+  .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--mute);font-size:12px;margin:4px 0 12px} .sub a{margin-right:10px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .tbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 14px;cursor:pointer;font-size:14px}
+  .tbtn:hover{border-color:var(--blue)} .tbtn:disabled{opacity:.5;cursor:default} .tbtn.ok{border-color:var(--done)}
+  .tbtn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .banner{border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--card);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+  .banner.err{border-left-color:var(--err)}
+  .add{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+  .add .line{display:flex;gap:8px}
+  .add input{flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
+  .add input:focus{outline:none;border-color:var(--blue)}
+  .hint{font-size:12px;color:var(--mute);margin-top:6px;min-height:18px}
+  .hint code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11.5px}
+  .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;margin:0 4px 2px 0;white-space:nowrap;background:var(--card)}
+  .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:10px}
+  .tabs button{border:0;background:none;color:var(--mute);padding:8px 12px;cursor:pointer;font:inherit;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--blue);font-weight:600}
+  .tabs .n{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--line);color:var(--ink);font-size:11.5px;margin-left:4px;font-weight:600}
+  .tabs .n.hot{background:var(--err);color:#fff}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .bar input[type=search]{flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+  .srcbtn{border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12.5px}
+  .srcbtn.on{color:var(--ink);border-color:var(--ink);font-weight:600}
+  h3{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+  h3 .cnt{font-weight:400}
+  h3.overdue{color:var(--err)}
+  .list{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:8px 10px}
+  .row.src-me{border-left-color:var(--s-me)} .row.src-jira{border-left-color:var(--s-jira)} .row.src-rar{border-left-color:var(--s-rar)}
+  .row.src-sys2{border-left-color:var(--s-sys2)} .row.src-cpaa{border-left-color:var(--s-cpaa)}
+  .row.done{opacity:.6} .row.done .ttl{text-decoration:line-through}
+  .chk{flex:none;width:22px;height:22px;margin-top:1px;border:2px solid var(--mute);border-radius:6px;background:none;cursor:pointer;color:transparent;font-size:14px;line-height:16px;padding:0}
+  .chk:hover{border-color:var(--done);color:var(--done)} .row.done .chk{background:var(--done);border-color:var(--done);color:#fff}
+  .chk:disabled{cursor:default;opacity:.5}
+  .main{flex:1;min-width:0}
+  .ttl{font-weight:500;word-break:break-word}
+  .meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--mute);margin-top:2px}
+  .meta .due{font-weight:600;color:var(--ink)} .meta .due.late{color:var(--err)} .meta .due.today{color:var(--warn)}
+  .act{font-size:12.5px;color:var(--mute);margin-top:2px;white-space:pre-wrap}
+  .note{font-size:12.5px;margin-top:4px;padding:4px 8px;border-radius:6px;background:var(--soft);white-space:pre-wrap}
+  .src{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;margin-right:6px;color:#fff;vertical-align:1px}
+  .src.me{background:var(--s-me)} .src.jira{background:var(--s-jira)} .src.rar{background:var(--s-rar)} .src.sys2{background:var(--s-sys2)} .src.cpaa{background:var(--s-cpaa)}
+  .prio{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;margin-left:6px;border:1px solid}
+  .prio.high{color:var(--err)} .prio.mid{color:var(--warn)} .prio.low{color:var(--mute)}
+  .kst{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:3px;color:var(--mute)}
+  .kst.done{color:var(--done);border-color:var(--done);font-weight:700}
+  .acts{flex:none;display:flex;gap:2px;opacity:.35} .row:hover .acts,.row:focus-within .acts{opacity:1}
+  .acts button{border:0;background:none;cursor:pointer;font-size:15px;padding:2px 5px;border-radius:6px;color:var(--ink)}
+  .acts button:hover{background:var(--bg)} .acts button.on{color:var(--pin)}
+  .acts button:disabled{display:none}
+  .empty{color:var(--mute);text-align:center;padding:32px 0}
+  dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:18px 20px;width:min(520px,92vw);box-shadow:0 8px 30px var(--shadow)}
+  dialog h2{font-size:16px;margin:0 0 12px}
+  dialog label{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
+  dialog input,dialog select,dialog textarea{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+  dialog textarea{min-height:70px;resize:vertical}
+  dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  dialog .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  dialog .ro{padding:7px 10px;border:1px dashed var(--line);border-radius:8px;font-size:13px}
+  .pop{position:absolute;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px var(--shadow);padding:6px;display:none;min-width:170px}
+  .pop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+  .pop button:hover{background:var(--bg)}
+  .pop input{width:100%;margin-top:4px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+  #toast.show{opacity:1} #toast.err{background:var(--err);color:#fff}
+  .saving{font-size:12px;color:var(--mute)}
+  .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
+  .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
+  .lk b{font-weight:600} .lk a{font-size:12.5px} .lk .x{border:0;background:none;color:var(--mute);cursor:pointer;padding:0 2px;font-size:13px;display:none}
+  .lk:hover .x{display:inline}
+  .lkadd{border:1px dashed var(--line);background:none;color:var(--mute);border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+  .lkadd:hover{border-color:var(--blue);color:var(--blue)}
+</style>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('pd-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme='light'}</script>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Leyo 個人待辦</h1>
+    <div class="tools">
+      <span class="saving" id="saving"></span>
+      <button class="tbtn" id="btnToken">🔑 Token</button>
+      <button class="tbtn" id="btnUpdate">⟳ 更新資料</button>
+      <button class="tbtn" id="btnTheme" title="切換日間 / 夜間">🌓</button>
+    </div>
+  </div>
+  <div class="sub"><span id="genAt"></span></div>
+  <div class="links" id="links"></div>
+  <div id="banners"></div>
+
+  <div class="add">
+    <div class="line"><input id="qa" autocomplete="off" placeholder="新增待辦… 例：明天 !h #CPAA @Santosh 追 BSP R8 的 ICS reset NR1LT-7747"><button class="tbtn primary" id="qaBtn">新增</button></div>
+    <div class="hint" id="qaHint"></div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="bar"><input type="search" id="q" placeholder="搜尋標題、Jira key、備註、等誰…"><span id="srcBtns"></span></div>
+  <div id="out"></div>
+</main>
+
+<div class="pop" id="pop"></div>
+
+<dialog id="dlgEdit">
+  <h2 id="edHead">編輯</h2>
+  <label>標題</label><div id="edTtlWrap"></div>
+  <div class="grid">
+    <div><label>期限</label><input type="date" id="edDue"></div>
+    <div><label>優先度</label><select id="edPrio"><option value="">—</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></div>
+    <div><label>等誰（填了就會出現在「等別人」）</label><input id="edWho" placeholder="例：Santosh / Harman"></div>
+    <div><label>標籤（空白分隔）</label><input id="edTags" placeholder="CPAA SWPKG"></div>
+  </div>
+  <label>備註</label><textarea id="edNote"></textarea>
+  <div class="btns"><button class="tbtn" id="edCancel">取消</button><button class="tbtn primary" id="edOk">儲存</button></div>
+</dialog>
+
+<dialog id="dlgLink">
+  <h2>新增連結</h2>
+  <label>名稱</label><input id="lkName" placeholder="例：Jira filter 12399 / Polarion SYS2">
+  <label>網址</label><input id="lkUrl" placeholder="https://...">
+  <div class="hint">輸入 GitHub repo（例：<code>marzlo/CPAA_Dash</code>）會自動帶出 Dashboard / Repo / Actions 三個連結。</div>
+  <div class="btns"><button class="tbtn" id="lkCancel">取消</button><button class="tbtn primary" id="lkOk">新增</button></div>
+</dialog>
+
+<dialog id="dlgToken">
+  <h2>GitHub Token</h2>
+  <div style="font-size:13px">Token 只存在你自己的瀏覽器，只會送給 GitHub。<br>
+  第一次：<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">建立 fine-grained token</a>，
+  Repository access 選 <b id="tkRepo"></b>（或連同 CPAA_Dash / RAR / SYS2 一起選，一支 token 就能共用），
+  <b>Contents</b> 與 <b>Actions</b> 都設 Read and write。</div>
+  <label>Token</label><input type="password" id="tokenInput" autocomplete="off" placeholder="github_pat_...">
+  <div class="hint" id="tokenState"></div>
+  <div class="btns"><button class="tbtn" id="tokenClear">清除</button><button class="tbtn" id="tokenCancel">取消</button><button class="tbtn primary" id="tokenOk">儲存</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const GH_REPO='marzlo/Personal-dashboard', GH_WF='refresh-dashboard.yml', TODO_PATH='todos.json', TOKEN_KEY='pd-gh-token';
+const JIRA='https://'+(DATA&&DATA.site||'mobiledrivetech.atlassian.net');
+const SRC={me:'手動',jira:'Jira',rar:'RAR',sys2:'SYS2',cpaa:'CPAA'};
+const PRIO={high:'高',mid:'中',low:'低'}, PRIO_RANK={high:0,mid:1,'':2,low:3};
+const KEY_RE=/\b[A-Z][A-Z0-9]+-\d+\b/g;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+
+/* ---------- dates (local = Taipei) ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const TODAY=ymd(new Date());
+const WEEK_END=ymd(addDays(new Date(),(7-new Date().getDay())%7));   // this Sunday
+const WD=['日','一','二','三','四','五','六'];
+function dueLabel(d){
+  if(!d)return '';
+  if(d===TODAY)return '今天';
+  if(d===ymd(addDays(new Date(),1)))return '明天';
+  const dt=new Date(d+'T00:00');
+  const s=`${dt.getMonth()+1}/${dt.getDate()}（${WD[dt.getDay()]}）`;
+  return d<TODAY?s+'・逾期 '+Math.round((new Date(TODAY+'T00:00')-dt)/864e5)+' 天':s;
+}
+function nextWeekday(wd,nextWeek){            // 週X = this week's X if not past, else next week's; 下週X = next week's X (Mon-based)
+  const now=new Date(), cur=(now.getDay()+6)%7, tgt=(wd+6)%7;
+  let diff=tgt-cur; if(nextWeek)diff+=7; else if(diff<0)diff+=7;
+  return ymd(addDays(now,diff));
+}
+
+/* ---------- quick add parser ---------- */
+function parseQuick(s){
+  const r={title:'',due:'',prio:'',who:'',tags:[]};
+  const WDMAP={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'日':0,'天':0};
+  const rules=[
+    [/(?:^|\s)!(h|high|高)(?=\s|$)/i,()=>r.prio='high'],
+    [/(?:^|\s)!(m|mid|中)(?=\s|$)/i,()=>r.prio='mid'],
+    [/(?:^|\s)!(l|low|低)(?=\s|$)/i,()=>r.prio='low'],
+    [/(?:^|\s)@([^\s#!@]+)/,m=>r.who=m[1]],
+    [/(?:^|\s)(今天|today)(?=\s|$)/i,()=>r.due=TODAY],
+    [/(?:^|\s)(明天|tmr|tomorrow)(?=\s|$)/i,()=>r.due=ymd(addDays(new Date(),1))],
+    [/(?:^|\s)後天(?=\s|$)/,()=>r.due=ymd(addDays(new Date(),2))],
+    [/(?:^|\s)\+(\d+)d(?=\s|$)/i,m=>r.due=ymd(addDays(new Date(),+m[1]))],
+    [/(?:^|\s)(下)?(?:週|周|星期|禮拜)([一二三四五六日天])(?=\s|$)/,m=>r.due=nextWeekday(WDMAP[m[2]],!!m[1])],
+    [/(?:^|\s)(\d{4})-(\d{1,2})-(\d{1,2})(?=\s|$)/,m=>r.due=`${m[1]}-${pad(m[2])}-${pad(m[3])}`],
+    [/(?:^|\s)(\d{1,2})\/(\d{1,2})(?=\s|$)/,m=>{let y=new Date().getFullYear();const d=`${y}-${pad(m[1])}-${pad(m[2])}`;r.due=d<ymd(addDays(new Date(),-180))?`${y+1}-${pad(m[1])}-${pad(m[2])}`:d}],
+  ];
+  let t=' '+s+' ';
+  for(const [re,fn] of rules){const m=t.match(re);if(m){fn(m);t=t.replace(m[0],' ')}}
+  t=t.replace(/(?:^|\s)#([^\s#!@]+)/g,(_,g)=>{r.tags.push(g);return ' '});
+  r.title=t.replace(/\s+/g,' ').trim();
+  return r;
+}
+function renderHint(){
+  const v=$('qa').value.trim();
+  if(!v){$('qaHint').innerHTML='語法：<code>今天</code> <code>明天</code> <code>週五</code> <code>下週一</code> <code>12/24</code> <code>+3d</code> 期限 · <code>!h</code> <code>!m</code> <code>!l</code> 優先度 · <code>@Santosh</code> 等誰 · <code>#CPAA</code> 標籤 · Jira key 會自動加連結';return}
+  const p=parseQuick(v);
+  $('qaHint').innerHTML=(p.title?`<span class="chip">📝 ${esc(p.title)}</span>`:'')+(p.due?`<span class="chip">📅 ${esc(dueLabel(p.due))}</span>`:'')+
+    (p.prio?`<span class="chip">⚑ ${PRIO[p.prio]}</span>`:'')+(p.who?`<span class="chip">⏳ 等 ${esc(p.who)}</span>`:'')+p.tags.map(g=>`<span class="chip">#${esc(g)}</span>`).join('');
+}
+
+/* ---------- data: todos.json (hand-written items + overrides of aggregated items) ---------- */
+let doc=normalize(DATA&&DATA.todos), docLive=false;
+function normalize(d){d=d&&typeof d==='object'?d:{};d.items=Array.isArray(d.items)?d.items:[];d.links=Array.isArray(d.links)?d.links:[];d.over=d.over&&typeof d.over==='object'?d.over:{};return d}
+const INBOX=(DATA&&DATA.inbox)||[], KEYS=(DATA&&DATA.keys)||{}, SOURCES=(DATA&&DATA.sources)||{};
+const INBOX_IDS=new Set(INBOX.map(i=>i.id));
+function records(){
+  const out=[];
+  for(const m of doc.items){
+    out.push({id:m.id,src:'me',title:m.title,due:m.due||'',prio:m.prio||'',who:m.who||'',tags:m.tags||[],note:m.note||'',
+      pin:!!m.pin,snooze:m.snooze||'',done:!!m.done,doneAt:m.done||'',created:m.created||'',manual:true});
+  }
+  for(const it of INBOX){
+    const o=doc.over[it.id]||{};
+    const pick=(k,def)=>Object.prototype.hasOwnProperty.call(o,k)?o[k]:def;
+    out.push({...it,due:pick('due',it.due||''),prio:pick('prio',it.prio||''),who:pick('who',it.who||''),
+      tags:pick('tags',it.tag?[it.tag]:[]),note:o.note||'',pin:!!o.pin,snooze:o.snooze||'',
+      done:!!o.done||!!it.srcDone,doneAt:o.done||(it.srcDone?'來源已結案':''),manual:false});
+  }
+  return out;
+}
+/* ops are absolute ("set done to X", never "toggle"), so a retry can re-apply them to a newer copy */
+function opPatch(id,fields){return d=>{
+  const m=d.items.find(x=>x.id===id);
+  if(m){for(const[k,v]of Object.entries(fields)){if(v===null||v===''||v===false||(Array.isArray(v)&&!v.length))delete m[k];else m[k]=v}return}
+  const o=d.over[id]||{};
+  for(const[k,v]of Object.entries(fields)){if(v===null)delete o[k];else o[k]=v}
+  ['pin','snooze','note','done'].forEach(k=>{if(o[k]===''||o[k]===false)delete o[k]});
+  const keys=Object.keys(o).filter(k=>k!=='at');
+  if(keys.length){o.at=new Date().toISOString();d.over[id]=o}else delete d.over[id];
+}}
+const opAdd=item=>d=>{if(!d.items.some(x=>x.id===item.id))d.items.push(item)};
+const opDel=id=>d=>{d.items=d.items.filter(x=>x.id!==id);delete d.over[id]};
+function prune(d){   // overrides of items that left every source more than 30 days ago
+  if(!Object.values(SOURCES).every(s=>s.ok))return;
+  const cut=new Date(Date.now()-30*864e5).toISOString();
+  for(const[id,o]of Object.entries(d.over))if(!INBOX_IDS.has(id)&&(o.at||'')<cut)delete d.over[id];
+}
+
+/* ---------- GitHub ---------- */
+let memToken='';
+const getToken=()=>store.get(TOKEN_KEY)||memToken;
+const setToken=v=>{memToken=v;store.set(TOKEN_KEY,v)};
+const ghH=()=>({'Accept':'application/vnd.github+json','Authorization':`Bearer ${getToken()}`});
+const encB64=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(x)};
+const decB64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function getRemote(){
+  const r=await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${TODO_PATH}?ref=main`,{cache:'no-store',headers:ghH()});
+  if(r.status===404)return {doc:normalize({}),sha:null};
+  if(!r.ok)throw Object.assign(new Error('GitHub HTTP '+r.status),{status:r.status});
+  const j=await r.json();
+  return {doc:normalize(JSON.parse(decB64(j.content)||'{}')),sha:j.sha};
+}
+async function loadLive(){
+  if(!getToken())return;
+  try{const {doc:d}=await getRemote();doc=d;docLive=true;render()}
+  catch(e){toast(e.status===401||e.status===403?'Token 無法讀取 '+GH_REPO+'，請重新設定':'讀取 todos.json 失敗，顯示的是上次建置時的內容',true)}
+  renderBanners();
+}
+let pending=0, chain=Promise.resolve();
+function commit(op,msg){
+  if(!getToken()){toast('要編輯請先按右上角 🔑 Token 設定（只需一次）',true);openToken();return}
+  op(doc);render();
+  pending++;setSaving();
+  chain=chain.then(()=>persist(op,msg)).catch(e=>{
+    toast(e.status===401||e.status===403||e.status===404?'Token 沒有寫入權限（需要 Contents: Read and write）':'儲存失敗：'+e.message,true);
+    if(e.status===401||e.status===403)openToken();
+  }).finally(()=>{pending--;setSaving();if(!pending)loadLive()});
+}
+async function persist(op,msg){
+  for(let attempt=0;attempt<4;attempt++){
+    const {doc:d,sha}=await getRemote();
+    op(d);prune(d);d.updated_at=new Date().toISOString();
+    const body={message:msg,content:encB64(JSON.stringify(d,null,1)+'\n'),branch:'main'};
+    if(sha)body.sha=sha;
+    const r=await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${TODO_PATH}`,{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok)return;
+    if(r.status===409||r.status===422){await new Promise(ok=>setTimeout(ok,600+attempt*700));continue}   // someone saved in between: re-read and re-apply
+    throw Object.assign(new Error('GitHub HTTP '+r.status),{status:r.status});
+  }
+  throw new Error('連續衝突，請再試一次');
+}
+function setSaving(){$('saving').textContent=pending?'儲存中…':(docLive?'已同步 ✓':'')}
+
+/* ---------- views ---------- */
+let tab=store.get('pd-tab')||'today', srcF=store.get('pd-src')||'', q='';
+const isOpen=r=>!r.done;
+const awake=r=>!r.snooze||r.snooze<=TODAY;
+const VIEWS={
+  today:{name:'今天',f:r=>isOpen(r)&&awake(r)&&((r.due&&r.due<=TODAY)||r.pin||(r.snooze&&r.snooze<=TODAY&&!r.due))},
+  week:{name:'本週',f:r=>isOpen(r)&&awake(r)&&r.due&&r.due<=WEEK_END},
+  wait:{name:'等別人',f:r=>isOpen(r)&&!!r.who},
+  all:{name:'全部未完成',f:r=>isOpen(r)&&awake(r)},
+  later:{name:'已延後',f:r=>isOpen(r)&&!awake(r)},
+  done:{name:'已完成',f:r=>r.done},
+};
+function sortRecs(a,b){
+  if(a.pin!==b.pin)return a.pin?-1:1;
+  const da=a.due||'9999', db=b.due||'9999';
+  if(da!==db)return da<db?-1:1;
+  return (PRIO_RANK[a.prio||'']-PRIO_RANK[b.prio||''])||String(a.title).localeCompare(String(b.title));
+}
+function groupOf(r){
+  if(tab==='wait')return '等 '+r.who;
+  if(tab==='done')return r.doneAt&&/^\d{4}/.test(r.doneAt)?r.doneAt.slice(0,10):'來源已結案';
+  if(tab==='later')return '延後到 '+dueLabel(r.snooze);
+  if(tab==='all')return SRC[r.src];
+  if(r.pin&&!(r.due&&r.due<=TODAY)&&tab==='today')return '📌 釘選';
+  if(!r.due)return '沒有期限';
+  if(r.due<TODAY)return '逾期';
+  return dueLabel(r.due);
+}
+function linkKeys(s){
+  return esc(s).replace(KEY_RE,k=>{const st=KEYS[k];return `<a href="${JIRA}/browse/${k}" target="_blank" rel="noopener">${k}</a>`+
+    (st&&st.status?`<span class="kst ${st.cat==='done'?'done':''}">${esc(st.status)}</span>`:'')});
+}
+function rowHtml(r){
+  const late=r.due&&r.due<TODAY&&!r.done, today=r.due===TODAY;
+  const keyPart=r.key&&!String(r.title).includes(r.key)?`<a href="${r.url||JIRA+'/browse/'+r.key}" target="_blank" rel="noopener">${esc(r.key)} ↗</a>`:
+    (!r.key&&r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.url.includes('CPAA_Dash')?'CPAA Dashboard':'開啟'} ↗</a>`:'');
+  const meta=[
+    r.due?`<span class="due ${late?'late':today?'today':''}">📅 ${esc(dueLabel(r.due))}</span>`:'',
+    r.who?`<span>⏳ 等 ${esc(r.who)}</span>`:'',
+    keyPart,
+    r.status?`<span>狀態：${esc(r.status)}</span>`:'',
+    r.asg?`<span>👤 ${esc(r.asg)}</span>`:'',
+    r.target?`<span>🎯 ${esc(r.target)}</span>`:'',
+    ...(r.tags||[]).map(g=>`<span>#${esc(g)}</span>`),
+    r.snooze&&r.snooze>TODAY?`<span>⏰ 延後到 ${esc(dueLabel(r.snooze))}</span>`:'',
+    r.srcDone?`<span style="color:var(--done)">✔ 來源已結案</span>`:'',
+  ].filter(Boolean).join('');
+  const bugKeys=r.keys&&r.keys.length?`<div class="act">${r.keys.slice(0,30).map(k=>`<a href="${JIRA}/browse/${k}" target="_blank" rel="noopener">${k}</a>`).join(' · ')}${r.keys.length>30?' …':''}</div>`:'';
+  return `<div class="row src-${r.src} ${r.done?'done':''}" data-id="${esc(r.id)}">
+    <button class="chk" data-a="done" title="${r.done?'標回未完成':'完成'}" ${r.srcDone?'disabled':''}>✓</button>
+    <div class="main">
+      <div class="ttl"><span class="src ${r.src}">${SRC[r.src]}</span>${linkKeys(r.title)}${r.prio?`<span class="prio ${r.prio}">${PRIO[r.prio]}</span>`:''}</div>
+      ${meta?`<div class="meta">${meta}</div>`:''}
+      ${r.act?`<div class="act">→ ${esc(r.act)}</div>`:''}${bugKeys}
+      ${r.note?`<div class="note">${linkKeys(r.note)}</div>`:''}
+    </div>
+    <div class="acts">
+      <button data-a="pin" class="${r.pin?'on':''}" title="${r.pin?'取消釘選':'釘選到今天'}">📌</button>
+      <button data-a="snooze" title="延後">⏰</button>
+      <button data-a="edit" title="編輯期限 / 優先度 / 等誰 / 備註">✎</button>
+      <button data-a="del" title="刪除" ${r.manual?'':'disabled'}>🗑</button>
+    </div></div>`;
+}
+function matchQ(r){
+  if(!q)return true;
+  const hay=[r.title,r.key,r.note,r.who,r.act,r.status,r.asg,(r.tags||[]).join(' '),(r.keys||[]).join(' ')].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
+}
+function render(){
+  renderLinks();
+  const all=records();
+  const base=all.filter(r=>(!srcF||r.src===srcF)&&matchQ(r));
+  $('tabs').innerHTML=Object.entries(VIEWS).map(([k,v])=>{
+    const n=base.filter(v.f).length, hot=k==='today'&&base.some(r=>VIEWS.today.f(r)&&r.due&&r.due<TODAY);
+    return `<button data-tab="${k}" class="${k===tab?'on':''}">${v.name}<span class="n ${hot?'hot':''}">${n}</span></button>`}).join('');
+  $('srcBtns').innerHTML=[['','全部'],...Object.entries(SRC)].map(([k,v])=>
+    `<button class="srcbtn ${srcF===k?'on':''}" data-src="${k}">${v} ${all.filter(r=>(!k||r.src===k)&&VIEWS[tab].f(r)).length}</button>`).join(' ');
+  let rows=base.filter(VIEWS[tab].f);
+  rows=tab==='done'?rows.sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,200):rows.sort(sortRecs);
+  if(!rows.length){$('out').innerHTML=`<div class="empty">${tab==='today'?'今天沒有到期的待辦 🎉':'這裡沒有項目'}</div>`;return}
+  const gm=new Map();
+  for(const r of rows){const g=groupOf(r);if(!gm.has(g))gm.set(g,{g,rows:[]});gm.get(g).rows.push(r)}
+  const groups=[...gm.values()];
+  if(tab==='all'){const ord=Object.values(SRC);groups.sort((a,b)=>ord.indexOf(a.g)-ord.indexOf(b.g))}
+  if(tab==='wait')groups.sort((a,b)=>b.rows.length-a.rows.length||a.g.localeCompare(b.g));
+  $('out').innerHTML=groups.map(g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(rowHtml).join('')}</div>`).join('');
+}
+function renderBanners(){
+  const b=[];
+  const bad=Object.entries(SOURCES).filter(([,s])=>!s.ok);
+  if(bad.length)b.push(`<div class="banner err">⚠ 這次建置有來源沒抓到：${bad.map(([k,s])=>`<b>${esc(k)}</b>（${esc(s.error||'')}）`).join('、')}。這些來源的項目暫時不會出現，但不會被當成已完成。</div>`);
+  if(!getToken())b.push(`<div class="banner">目前是唯讀模式（顯示上次建置時的待辦）。按右上角 <b>🔑 Token</b> 設定後即可新增、勾選、編輯，改動會直接存到 ${GH_REPO} 的 todos.json。</div>`);
+  $('banners').innerHTML=b.join('');
+}
+
+/* ---------- interactions ---------- */
+function addFromInput(){
+  const v=$('qa').value.trim();if(!v)return;
+  const p=parseQuick(v);if(!p.title){toast('請輸入待辦內容',true);return}
+  const item={id:'m:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:p.title,created:new Date().toISOString()};
+  if(p.due)item.due=p.due; if(p.prio)item.prio=p.prio; if(p.who)item.who=p.who; if(p.tags.length)item.tags=p.tags;
+  commit(opAdd(item),'Add: '+p.title.slice(0,60));
+  $('qa').value='';renderHint();
+  if(!VIEWS[tab].f(records().find(r=>r.id===item.id)||{}))toast(`已新增（在「${item.who?'等別人':'全部未完成'}」）`);
+}
+$('qa').addEventListener('input',renderHint);
+$('qa').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFromInput()});
+$('qaBtn').onclick=addFromInput;
+$('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;store.set('pd-tab',tab);render()});
+$('srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;srcF=b.dataset.src;store.set('pd-src',srcF);render()});
+$('out').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const id=b.closest('.row').dataset.id, r=records().find(x=>x.id===id);if(!r)return;
+  const a=b.dataset.a;
+  if(a==='done')commit(opPatch(id,{done:r.done?null:new Date().toISOString(),pin:null}),(r.done?'Reopen: ':'Done: ')+String(r.title).slice(0,60));
+  else if(a==='pin')commit(opPatch(id,{pin:r.pin?null:true}),'Pin: '+String(r.title).slice(0,60));
+  else if(a==='snooze')openSnooze(b,id,r);
+  else if(a==='edit')openEdit(r);
+  else if(a==='del'&&r.manual&&confirm('刪除「'+r.title+'」？'))commit(opDel(id),'Delete: '+String(r.title).slice(0,60));
+});
+/* snooze popover */
+function openSnooze(btn,id,r){
+  const pop=$('pop'), rc=btn.getBoundingClientRect();
+  const opts=[['明天',ymd(addDays(new Date(),1))],['後天',ymd(addDays(new Date(),2))],['下週一',nextWeekday(1,true)],['一週後',ymd(addDays(new Date(),7))]];
+  pop.innerHTML=opts.map(([l,d])=>`<button data-d="${d}">${l}<span style="float:right;color:var(--mute)">${d.slice(5).replace('-','/')}</span></button>`).join('')+
+    `<input type="date" id="snDate" min="${TODAY}">`+(r.snooze?`<button data-d="">取消延後</button>`:'');
+  pop.style.display='block';
+  pop.style.top=(window.scrollY+rc.bottom+4)+'px';
+  pop.style.left=Math.max(8,Math.min(window.scrollX+rc.right-190,document.documentElement.clientWidth-200))+'px';
+  const done=d=>{pop.style.display='none';commit(opPatch(id,{snooze:d||null,pin:null}),(d?'Snooze to '+d:'Unsnooze')+': '+String(r.title).slice(0,50));if(d)toast('延後到 '+dueLabel(d))};
+  pop.onclick=e=>{const b=e.target.closest('button[data-d]');if(b)done(b.dataset.d)};
+  $('snDate').onchange=e=>e.target.value&&done(e.target.value);
+}
+document.addEventListener('click',e=>{if(!e.target.closest('#pop')&&!e.target.closest('button[data-a=snooze]'))$('pop').style.display='none'});
+/* edit dialog */
+let editing=null;
+function openEdit(r){
+  editing=r;
+  $('edHead').textContent=r.manual?'編輯待辦':`編輯（${SRC[r.src]} 項目：只會存成你的覆寫，不會改到來源）`;
+  $('edTtlWrap').innerHTML=r.manual?`<input id="edTitle">`:`<div class="ro">${linkKeys(r.title)}</div>`;
+  if(r.manual)$('edTitle').value=r.title;
+  $('edDue').value=r.due||'';$('edPrio').value=r.prio||'';$('edWho').value=r.who||'';$('edTags').value=(r.tags||[]).join(' ');$('edNote').value=r.note||'';
+  $('dlgEdit').showModal();
+}
+$('edCancel').onclick=()=>$('dlgEdit').close();
+$('edOk').onclick=()=>{
+  const r=editing;if(!r)return;
+  const tags=$('edTags').value.trim().split(/\s+/).filter(Boolean);
+  const f={due:$('edDue').value,prio:$('edPrio').value,who:$('edWho').value.trim(),tags,note:$('edNote').value.trim()};
+  if(r.manual){const t=$('edTitle').value.trim();if(!t){toast('標題不能空白',true);return}f.title=t}
+  else{   // overrides: store only what differs from the source item
+    const it=INBOX.find(x=>x.id===r.id)||{};
+    const orig={due:it.due||'',prio:it.prio||'',who:it.who||'',tags:it.tag?[it.tag]:[],note:''};
+    for(const k of Object.keys(f))if(JSON.stringify(f[k])===JSON.stringify(orig[k]))f[k]=null;
+  }
+  $('dlgEdit').close();
+  commit(opPatch(r.id,f),'Edit: '+String(f.title||r.title).slice(0,60));
+};
+/* token */
+function refreshTokenBtn(){$('btnToken').classList.toggle('ok',!!getToken())}
+function openToken(){$('tkRepo').textContent=GH_REPO;$('tokenInput').value='';$('tokenState').textContent=getToken()?'目前已設定 token。':'目前沒有 token。';$('dlgToken').showModal()}
+$('btnToken').onclick=openToken;
+$('tokenCancel').onclick=()=>$('dlgToken').close();
+$('tokenClear').onclick=()=>{setToken('');refreshTokenBtn();renderBanners();$('dlgToken').close()};
+$('tokenOk').onclick=()=>{const v=$('tokenInput').value.trim();if(v)setToken(v);refreshTokenBtn();$('dlgToken').close();renderBanners();loadLive()};
+$('tokenInput').onkeydown=e=>{if(e.key==='Enter')$('tokenOk').click()};
+/* refresh: run the workflow, wait, reload */
+$('btnUpdate').onclick=async()=>{
+  if(!getToken()){openToken();return}
+  const btn=$('btnUpdate');btn.disabled=true;
+  const gh=(p,o={})=>fetch(`https://api.github.com/repos/${GH_REPO}${p}`,{...o,cache:'no-store',headers:ghH()});
+  try{
+    const since=Date.now()-60000;
+    const r=await gh(`/actions/workflows/${GH_WF}/dispatches`,{method:'POST',body:JSON.stringify({ref:'main'})});
+    if(!r.ok){toast(r.status===403||r.status===401||r.status===404?'Token 需要 Actions: Read and write':'觸發失敗 HTTP '+r.status,true);return}
+    for(let i=0;i<72;i++){
+      btn.textContent='⟳ 更新中… '+(i*5)+'s';
+      await new Promise(ok=>setTimeout(ok,5000));
+      let run;
+      try{const res=await gh(`/actions/workflows/${GH_WF}/runs?event=workflow_dispatch&per_page=5`);if(!res.ok)continue;
+        run=(await res.json()).workflow_runs.find(w=>new Date(w.created_at).getTime()>=since)}catch(e){continue}
+      if(!run||run.status!=='completed')continue;
+      if(run.conclusion!=='success'){toast('更新失敗，請到 Actions 看錯誤訊息',true);return}
+      btn.textContent='⟳ 發布中…';await new Promise(ok=>setTimeout(ok,12000));
+      const u=new URL(location.href);u.searchParams.set('r',Date.now());location.replace(u);return;
+    }
+    toast('等太久了，請稍後重新整理',true);
+  }finally{btn.disabled=false;btn.textContent='⟳ 更新資料'}
+};
+$('btnTheme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('pd-theme',t)};
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('qa').focus()}});
+let tt;function toast(m,err){const t=$('toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',err?4500:2200)}
+
+/* ---------- quick links: built-in repos + links saved in todos.json ---------- */
+const REPOS=[['CPAA','marzlo/CPAA_Dash'],['RAR','marzlo/RAR'],['SYS2','marzlo/SYS2'],['個人待辦','marzlo/Personal-dashboard']];
+const repoLinks=(name,repo)=>{const [o,r]=repo.split('/');return {name,parts:[['Dashboard',`https://${o.toLowerCase()}.github.io/${r}/`],['Repo',`https://github.com/${repo}`],['Actions',`https://github.com/${repo}/actions`]]}};
+function renderLinks(){
+  const built=REPOS.map(([n,r])=>repoLinks(n,r));
+  const mine=(doc.links||[]).map((l,i)=>({...(l.repo?repoLinks(l.name,l.repo):{name:l.name,parts:[['開啟',l.url]]}),idx:i}));
+  $('links').innerHTML=[...built,...mine].map(l=>`<div class="lk"><b>${esc(l.name)}</b>${l.parts.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join('')}${l.idx!==undefined?`<button class="x" data-lk="${l.idx}" title="移除">✕</button>`:''}</div>`).join('')+
+    `<button class="lkadd" id="lkAdd">＋ 連結</button>`;
+}
+$('links').addEventListener('click',e=>{
+  if(e.target.id==='lkAdd'){if(!getToken()){toast('要編輯請先按右上角 🔑 Token 設定',true);openToken();return}$('lkName').value='';$('lkUrl').value='';$('dlgLink').showModal();return}
+  const x=e.target.closest('button[data-lk]');if(!x)return;
+  const l=(doc.links||[])[+x.dataset.lk];if(!l||!confirm('移除連結「'+l.name+'」？'))return;
+  commit(d=>{d.links=(d.links||[]).filter(y=>!(y.name===l.name&&y.url===l.url&&y.repo===l.repo))},'Remove link: '+l.name);
+});
+$('lkCancel').onclick=()=>$('dlgLink').close();
+$('lkOk').onclick=()=>{
+  let name=$('lkName').value.trim(), url=$('lkUrl').value.trim();
+  const m=url.match(/^(?:https?:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)\/?$/);
+  const item=m&&!/^https?:\/\/(?!github\.com)/.test(url)?{name:name||m[1].split('/')[1],repo:m[1]}:{name,url};
+  if(!item.repo){if(!/^https?:\/\//.test(url)){toast('網址要以 http(s):// 開頭',true);return}if(!name)item.name=new URL(url).hostname}
+  $('dlgLink').close();
+  commit(d=>{d.links=d.links||[];if(!d.links.some(y=>y.name===item.name&&y.url===item.url&&y.repo===item.repo))d.links.push(item)},'Add link: '+item.name);
+};
+$('lkUrl').onkeydown=e=>{if(e.key==='Enter')$('lkOk').click()};
+
+/* ---------- start ---------- */
+if(DATA&&DATA.generated){const g=new Date(DATA.generated);$('genAt').textContent=`資料更新時間：${g.getMonth()+1}/${g.getDate()} ${pad(g.getHours())}:${pad(g.getMinutes())}`}
+if(!VIEWS[tab])tab='today';
+refreshTokenBtn();renderHint();renderBanners();render();loadLive();
+</script>
+</body>
+</html>

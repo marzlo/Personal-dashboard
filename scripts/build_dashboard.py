@@ -1,0 +1,193 @@
+"""
+raw_sources.json (+ todos.json)  ->  site/index.html (+ site/data.json)
+
+Turns every source into "inbox" items with a stable id (src:KEY). The page merges
+them with todos.json (hand-written to-dos + per-id overrides such as done / snooze /
+due / note), so a rebuild never wipes what was edited on the page.
+
+All the "what counts as my to-do" rules live in this file; change them here.
+"""
+import datetime as dt
+import json
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, "template.html")
+JIRA_SITE = os.environ.get("JIRA_SITE", "mobiledrivetech.atlassian.net")
+TPE = dt.timezone(dt.timedelta(hours=8))
+TODAY = dt.datetime.now(TPE).date()
+
+# ---------------------------------------------------------------- rules
+# RAR: same PM to-do rules as the RAR dashboard (scripts/template.html there)
+RAR_STLA_ANSWERED = ["solution proposed", "rar rejected"]
+RAR_JIRA_OPEN = {"NR1LD": ["md in progress"], "NR1L": ["in progress"]}
+RAR_PM = ["joseph", "amanda", "leyo", "lynn", "book"]
+RAR_EXCLUDE = ["NR1L-114"]
+# Only keep PM to-dos whose assignee starts with one of these (empty list = every PM to-do).
+# Draft / Wait RAR items have no PM assignee condition, so they are always kept.
+RAR_ONLY = []
+
+# SYS2: a BL sub-task that is still open and was created, or got a new attachment,
+# within the last SYS2_DAYS days becomes "review the new BL".
+SYS2_DAYS = int(os.environ.get("SYS2_DAYS", "3"))
+
+# CPAA: Harman dependencies that are not hidden, Flextech dependencies, and one
+# item per Pretest deadline lane that still has open bugs.
+PRIO_MAP = {"highest": "high", "high": "high", "medium": "mid", "low": "low", "lowest": "low"}
+
+
+def jira_url(key):
+    return f"https://{JIRA_SITE}/browse/{key}"
+
+
+def is_done_key(keys, k):
+    return (keys.get(k) or {}).get("cat") == "done"
+
+
+def rar_items(rar):
+    out = []
+    for i in rar.get("issues") or []:
+        key, proj = i["key"], i["key"].split("-")[0]
+        if key in RAR_EXCLUDE or i.get("category") == "done":
+            continue
+        stla = (i.get("stla") or "").strip().lower()
+        st = (i.get("status") or "").strip().lower()
+        asg = (i.get("assignee") or "").strip()
+        is_pm = bool(asg) and any(asg.lower().startswith(p) for p in RAR_PM)
+        answered = stla in RAR_STLA_ANSWERED and st in RAR_JIRA_OPEN.get(proj, [])
+        act = code = None
+        if answered and is_pm:
+            code, act = "copy", "同步 STLA / Jira 回覆（把 STLA 回覆貼到 Jira，或反之）"
+        elif is_pm and not i.get("ext") and (proj == "NR1L" or (proj == "NR1LD" and st == "md in progress")):
+            code, act = "rtc", "到 RTC 新建 ticket，把連結貼回 Jira"
+        elif stla == "draft":
+            code, act = "draft", "到 STLA ticket 把 Draft 改成 Submit"
+        elif stla in RAR_STLA_ANSWERED and st == "wait rar":
+            code, act = "wait", "STLA 已回覆：Jira 從 Wait RAR 切到 MD In Progress"
+        if not act:
+            continue
+        if RAR_ONLY and is_pm and not any(asg.lower().startswith(p) for p in RAR_ONLY):
+            continue
+        # the id carries the kind of to-do: once a ticket moves on to a different PM step,
+        # it shows up again even if the previous step was ticked off on the page
+        out.append({"id": f"rar:{key}:{code}", "src": "rar", "key": key, "title": i.get("summary", ""),
+                    "act": act, "url": jira_url(key), "due": TODAY.isoformat(),   # PM 待辦當天處理完
+                    "status": i.get("status", ""), "asg": asg})
+    return out
+
+
+def sys2_items(sys2):
+    out, since = [], (dt.datetime.now(TPE) - dt.timedelta(days=SYS2_DAYS)).isoformat(timespec="minutes")
+    for s in sys2.get("stories") or []:
+        for b in s.get("bls") or []:
+            if b.get("state") != "open":
+                continue
+            files = [f for f in b.get("files") or [] if (f.get("created") or "") >= since]
+            new_bl = (b.get("created") or "") >= since
+            if not (new_bl or files):
+                continue
+            last = max([b.get("created") or ""] + [f.get("created") or "" for f in files])[:10]
+            bl = b.get("bl")
+            bl_txt = f"BL{int(bl) if bl == int(bl) else bl}" if bl is not None else "BL"
+            act = "新的 BL 文件" if new_bl else f"新附件：{files[0].get('name', '')}"
+            out.append({"id": f"sys2:{b['key']}:{last}", "src": "sys2", "key": b["key"],
+                        "title": f"{bl_txt}｜{s.get('title') or s.get('summary', '')}",
+                        "act": act + "，確認內容 / 安排 SWPKG 釋出", "url": jira_url(b["key"]),
+                        "status": b.get("status", ""), "asg": b.get("assignee", "")})
+    return out
+
+
+def cpaa_items(cpaa, keys):
+    out = []
+    h = cpaa.get("harman_deps.json") or {}
+    deps = [dict(v, jira=k) for k, v in (h.get("items") or {}).items()] + list(h.get("extra") or [])
+    for d in deps:
+        if d.get("hide"):
+            continue
+        k = d.get("jira") or ""
+        out.append({"id": f"harman:{k or d.get('id')}", "src": "cpaa", "key": k,
+                    "title": d.get("item", ""), "who": "Harman",
+                    "act": " ".join(x.strip(" !") for x in (d.get("impact") or "").splitlines() if x.strip())[:240],
+                    "prio": PRIO_MAP.get((d.get("priority") or "").lower(), ""),
+                    "target": d.get("target", ""), "tag": d.get("cat", ""),
+                    "url": jira_url(k) if k else "", "srcDone": is_done_key(keys, k),
+                    "status": (keys.get(k) or {}).get("status", "")})
+    f = cpaa.get("flextech_deps.json") or {}
+    for k in f.get("keys") or []:
+        it = (f.get("items") or {}).get(k) or {}
+        summ = (keys.get(k) or {}).get("summary")
+        out.append({"id": f"flextech:{k}", "src": "cpaa", "key": k, "title": summ or it.get("desc", ""),
+                    "who": "Flextech", "act": it.get("desc", "") if summ else "", "tag": "Flextech", "url": jira_url(k),
+                    "srcDone": is_done_key(keys, k), "status": (keys.get(k) or {}).get("status", "")})
+    p = cpaa.get("pretest_deadlines.json") or {}
+    lanes = {}
+    for k, d in (p.get("cards") or {}).items():
+        lanes.setdefault(d, []).append(k)
+    for d, ks in sorted(lanes.items()):
+        open_ = [k for k in ks if not is_done_key(keys, k)]
+        out.append({"id": f"pretest:{d}", "src": "cpaa", "key": "", "keys": sorted(open_),
+                    "title": f"Pretest：{len(open_)} 張 bug 期限 {d[5:].replace('-', '/')}（共 {len(ks)} 張）",
+                    "act": "追 owner 進度 / 確認可否如期修正", "due": d, "tag": "Pretest",
+                    "url": "https://marzlo.github.io/CPAA_Dash/", "srcDone": not open_})
+    return out
+
+
+def jira_items(issues):
+    return [{"id": f"jira:{i['key']}", "src": "jira", "key": i["key"], "title": i.get("summary", ""),
+             "due": i.get("due", ""), "prio": PRIO_MAP.get((i.get("priority") or "").lower(), ""),
+             "status": i.get("status", ""), "tag": i.get("type", ""), "url": jira_url(i["key"])}
+            for i in issues]
+
+
+def main():
+    with open("raw_sources.json", encoding="utf-8") as f:
+        raw = json.load(f)
+    keys = raw.get("keys") or {}
+    inbox = []
+    if raw.get("jira") is not None:
+        inbox += jira_items(raw["jira"])
+    if raw.get("rar"):
+        inbox += rar_items(raw["rar"])
+    if raw.get("sys2"):
+        inbox += sys2_items(raw["sys2"])
+    if raw.get("cpaa"):
+        inbox += cpaa_items(raw["cpaa"], keys)
+    # a ticket assigned to me that is also a RAR / SYS2 / CPAA item: keep only the
+    # richer item (it says what to do), not the plain "jira:" one
+    richer = {it["key"] for it in inbox if it["src"] != "jira" and it.get("key")}
+    seen, uniq = set(), []
+    for it in inbox:
+        if it["id"] in seen or (it["src"] == "jira" and it["key"] in richer):
+            continue
+        seen.add(it["id"])
+        uniq.append(it)
+    todos = {"items": [], "over": {}}
+    if os.path.exists("todos.json"):
+        with open("todos.json", encoding="utf-8") as f:
+            todos = json.load(f)
+    data = {
+        "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "site": JIRA_SITE,
+        "sources": raw.get("sources", {}),
+        "inbox": uniq,
+        "keys": {k: {"status": v.get("status"), "cat": v.get("cat"), "summary": v.get("summary")}
+                 for k, v in keys.items()},
+        "todos": todos,            # snapshot for visitors without a token
+    }
+    os.makedirs("site", exist_ok=True)
+    with open("site/data.json", "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    with open(TEMPLATE, encoding="utf-8") as f:
+        html = f.read()
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    with open("site/index.html", "w", encoding="utf-8") as f:
+        f.write(html.replace("/*__DATA__*/null", payload))
+    by = {}
+    for it in uniq:
+        by[it["src"]] = by.get(it["src"], 0) + 1
+    print(f"{len(uniq)} inbox items {by} -> site/index.html")
+
+
+if __name__ == "__main__":
+    main()

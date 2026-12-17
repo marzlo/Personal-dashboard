@@ -1,0 +1,60 @@
+name: Refresh Personal Dashboard
+
+on:
+  schedule:
+    # 週一到週五，台北 08:27 到 19:27 每小時一次 (UTC 00:27-11:27)。
+    # 排在 RAR(:17) 之後，拿到的是 RAR / SYS2 最新的 data.json。
+    - cron: '27 0-11 * * 1-5'
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/refresh-dashboard.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      JIRA_SITE: mobiledrivetech.atlassian.net
+      # 直接從 Jira 撈「指派給我、還沒完成」的票。currentUser() = JIRA_EMAIL 那個帳號。
+      MY_JQL: 'assignee = currentUser() AND statusCategory != Done ORDER BY duedate ASC, updated DESC'
+      SYS2_DAYS: '3'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch sources (RAR / SYS2 / CPAA / Jira)
+        env:
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: python scripts/fetch_sources.py
+
+      - name: Build site/index.html
+        run: python scripts/build_dashboard.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
