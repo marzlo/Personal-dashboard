@@ -128,11 +128,15 @@ def main():
     fields = ["summary", "status", "assignee", "duedate", "priority", "issuetype", "updated"]
     have_jira = bool(JIRA_EMAIL and JIRA_API_TOKEN)
     if have_jira:
+        # Jira answers a search with bad credentials with 200 and no issues, so check the login first
         try:
             me = http_json(f"https://{JIRA_SITE}/rest/api/3/myself", headers=_JH)
             print(f"Jira account (currentUser): {me.get('displayName')}")
         except Exception as e:
             print(f"Jira /myself failed: {e}", file=sys.stderr)
+            have_jira = False
+            out["sources"]["jira"] = {"ok": False, "error": "Jira 登入失敗（JIRA_EMAIL / JIRA_API_TOKEN 不對）"}
+    if have_jira:
         run("jira", lambda: [slim(i) for i in jira_search(MY_JQL, fields)])
         print(f"MY_JQL returned {len(out.get('jira') or [])} issues: "
               + ", ".join(i["key"] for i in (out.get("jira") or [])[:40]))
