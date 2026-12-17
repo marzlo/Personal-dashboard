@@ -24,9 +24,14 @@ RAR_STLA_ANSWERED = ["solution proposed", "rar rejected"]
 RAR_JIRA_OPEN = {"NR1LD": ["md in progress"], "NR1L": ["in progress"]}
 RAR_PM = ["joseph", "amanda", "leyo", "lynn", "book"]
 RAR_EXCLUDE = ["NR1L-114"]
-# Only keep PM to-dos whose assignee starts with one of these (empty list = every PM to-do).
-# Draft / Wait RAR items have no PM assignee condition, so they are always kept.
-RAR_ONLY = []
+# RAR / SYS2 items are kept only when the Jira assignee is me (display name starts with one
+# of these, case-insensitive). Empty list = keep everyone's.
+MINE = [x.strip().lower() for x in os.environ.get("MY_ASSIGNEE", "leyo").split(",") if x.strip()]
+
+
+def is_mine(asg):
+    a = (asg or "").strip().lower()
+    return not MINE or any(a.startswith(m) for m in MINE)
 
 # SYS2: a BL sub-task that is still open and was created, or got a new attachment,
 # within the last SYS2_DAYS days becomes "review the new BL".
@@ -67,7 +72,7 @@ def rar_items(rar):
             code, act = "wait", "STLA 已回覆：Jira 從 Wait RAR 切到 MD In Progress"
         if not act:
             continue
-        if RAR_ONLY and is_pm and not any(asg.lower().startswith(p) for p in RAR_ONLY):
+        if not is_mine(asg):
             continue
         # the id carries the kind of to-do: once a ticket moves on to a different PM step,
         # it shows up again even if the previous step was ticked off on the page
@@ -85,7 +90,7 @@ def sys2_items(sys2):
                 continue
             files = [f for f in b.get("files") or [] if (f.get("created") or "") >= since]
             new_bl = (b.get("created") or "") >= since
-            if not (new_bl or files):
+            if not (new_bl or files) or not is_mine(b.get("assignee")):
                 continue
             last = max([b.get("created") or ""] + [f.get("created") or "" for f in files])[:10]
             bl = b.get("bl")

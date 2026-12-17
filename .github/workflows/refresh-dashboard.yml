@@ -31,6 +31,8 @@ jobs:
       # 摘要符合這個 regex 的 Jira 票不列入（SWE2 / SWE3 / SWE5 這類 CPAA 開發追蹤票，看 CPAA dashboard 就好）
       MY_EXCLUDE_SUMMARY: 'SWE\s*\d'
       SYS2_DAYS: '3'
+      # RAR / SYS2 項目只留 Jira assignee 是我的（名字開頭比對，逗號分隔可放多個）
+      MY_ASSIGNEE: 'leyo'
     steps:
       - uses: actions/checkout@v4
 

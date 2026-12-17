@@ -9,9 +9,9 @@
 | 來源 | 怎麼拿 | 什麼會變成待辦 |
 |---|---|---|
 | 手動 | 頁面上新增，存在本 repo 的 `todos.json` | 全部 |
-| Jira | `MY_JQL`（預設 `assignee = currentUser() AND statusCategory != Done`） | 指派給我、還沒完成的票 |
-| RAR | `marzlo.github.io/RAR/data.json` | 跟 RAR dashboard 一樣的 **PM 待辦** 四種情況（同步回覆 / 建 RTC 票 / Draft 改 Submit / Wait RAR 切狀態），期限 = 當天 |
-| SYS2 | `marzlo.github.io/SYS2/data.json` | 還沒完成的 BL sub-task，最近 `SYS2_DAYS` 天（預設 3）內新建或有新附件 |
+| Jira | `MY_JQL`（指派給我、未完成、排除 R1L 專案） | 指派給我、還沒完成的票；標題有 SWE2/SWE3/SWE5 的不列（`MY_EXCLUDE_SUMMARY`） |
+| RAR | `marzlo.github.io/RAR/data.json` | 跟 RAR dashboard 一樣的 **PM 待辦** 四種情況，且 Jira assignee 是我（`MY_ASSIGNEE`）（同步回覆 / 建 RTC 票 / Draft 改 Submit / Wait RAR 切狀態），期限 = 當天 |
+| SYS2 | `marzlo.github.io/SYS2/data.json` | assignee 是我、還沒完成的 BL sub-task，最近 `SYS2_DAYS` 天（預設 3）內新建或有新附件 |
 | CPAA | `CPAA_Dash` repo 的 `harman_deps.json`、`flextech_deps.json`、`pretest_deadlines.json` | 沒隱藏的 Harman 相依項目（等 Harman）、Flextech 相依項目（等 Flextech）、每個 Pretest 期限一筆（還沒修好的 bug 數） |
 
 規則都在 `scripts/build_dashboard.py` 最上面，要調整改那裡。
