@@ -520,7 +520,7 @@ function renderTopic(base){
       <div class="sub"><button class="tbtn primary" id="topicSave">儲存</button><span id="topicDirty"></span></div>
       <div class="sub" style="margin-top:14px"><b>🤖 AI 摘要</b>${tp.ai_at?`<span>由 Claude 產生於 ${fmt(tp.ai_at)}</span>`:''}</div>
       ${tp.ai?`<div class="ai">${mdLite(tp.ai)}</div>`:''}
-      <div class="sub">在 Claude 說「<b>更新 #${esc(topicTag)} 的脈絡摘要</b>」，Claude 會讀這些待辦、你寫的來龍去脈、相關 Jira 票和經驗，整理成摘要放在這裡。<button class="tbtn" id="topicCopy">📋 複製這句</button></div>
+      <div style="font-size:12px;color:var(--mute);margin-top:6px;line-height:1.7">平日 08:24、13:24 會自動更新有變動的標籤。想馬上更新：在 Claude 說「<b>更新 #${esc(topicTag)} 的脈絡摘要</b>」 <button class="srcbtn" id="topicCopy">📋 複製這句</button></div>
       ${lessons.length?`<div class="sub" style="margin-top:14px"><b>📘 相關經驗</b></div>${lessons.map(l=>`<div><a href="#" class="lk-l" data-lesson="${esc(l.id)}">📘 ${esc(l.title)}</a></div>`).join('')}`:''}
     </div></div>`;
   const ta=$('topicNote'), orig=tp.note||'';
