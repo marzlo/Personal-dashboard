@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-18T16:50:50.821Z",
+ "updated_at": "2026-12-18T16:51:23.673Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -12,7 +12,12 @@
   {
    "id": "m:mxt85q9nsvqt",
    "title": "J3U以及J1U的WBS",
-   "created": "2026-12-18T16:50:50.555Z"
+   "created": "2026-12-18T16:50:50.555Z",
+   "due": "2026-12-25",
+   "who": "TS_玉飛",
+   "tags": [
+    "J3U/J1U"
+   ]
   }
  ],
  "over": {
