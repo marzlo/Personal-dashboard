@@ -114,6 +114,10 @@
   .modes button.on .n{background:rgba(255,255,255,.25);color:#fff}
   .modes .n.hot{background:var(--err);color:#fff}
   body.mode-lessons .add, body.mode-lessons #tabs, body.mode-lessons #srcBtns{display:none}
+  .tagchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .tagchips button{border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;padding:1px 9px;font-size:12px;cursor:pointer}
+  .tagchips button:hover{border-color:var(--blue);color:var(--ink)} .tagchips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .tagchips .lbl{font-size:12px;color:var(--mute);align-self:center;margin-right:2px}
   .viewbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
   .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
   .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -158,9 +162,10 @@
   <div class="grid">
     <div><label>期限</label><input type="date" id="edDue"></div>
     <div><label>優先度</label><select id="edPrio"><option value="">—</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></div>
-    <div><label>等誰（填了就會出現在「等別人」）</label><input id="edWho" placeholder="例：Santosh / Harman"></div>
+    <div><label>等誰（填了就會出現在「等別人」）</label><input id="edWho" list="whoList" placeholder="例：Santosh / Harman"><datalist id="whoList"></datalist></div>
     <div><label>標籤（空白分隔）</label><input id="edTags" placeholder="CPAA SWPKG"></div>
   </div>
+  <div class="tagchips" id="edTagChips"></div>
   <label>備註</label><textarea id="edNote"></textarea>
   <div class="btns"><button class="tbtn" id="edCancel">取消</button><button class="tbtn primary" id="edOk">儲存</button></div>
 </dialog>
@@ -241,9 +246,26 @@ function parseQuick(s){
   r.title=t.replace(/\s+/g,' ').trim();
   return r;
 }
+function knownTags(){   // tags you used before (own to-dos, overrides, lessons), most used first
+  const n=new Map(), add=t=>{if(t)n.set(t,(n.get(t)||0)+1)};
+  doc.items.forEach(m=>(m.tags||[]).forEach(add));
+  Object.values(doc.over).forEach(o=>(o.tags||[]).forEach(add));
+  LESSONS.forEach(l=>(l.tags||[]).forEach(add));
+  return [...n.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(x=>x[0]);
+}
+function knownWho(){
+  const n=new Map(), add=w=>{if(w)n.set(w,(n.get(w)||0)+1)};
+  doc.items.forEach(m=>add(m.who));Object.values(doc.over).forEach(o=>add(o.who));INBOX.forEach(i=>add(i.who));
+  return [...n.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+}
 function renderHint(){
   const v=$('qa').value.trim();
   if(!v){$('qaHint').innerHTML='語法：<code>今天</code> <code>明天</code> <code>週五</code> <code>下週一</code> <code>12/24</code> <code>+3d</code> 期限 · <code>!h</code> <code>!m</code> <code>!l</code> 優先度 · <code>@Santosh</code> 等誰 · <code>#CPAA</code> 標籤 · Jira key 會自動加連結';return}
+  const m=$('qa').value.match(/(?:^|\s)#([^\s#!@]*)$/);
+  if(m){
+    const pre=m[1].toLowerCase(), cands=knownTags().filter(t=>t.toLowerCase().startsWith(pre)&&t.toLowerCase()!==pre).slice(0,12);
+    if(cands.length){$('qaHint').innerHTML=`<div class="tagchips"><span class="lbl">用過的標籤：</span>${cands.map(t=>`<button data-qtag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`;return}
+  }
   const p=parseQuick(v);
   $('qaHint').innerHTML=(p.title?`<span class="chip">📝 ${esc(p.title)}</span>`:'')+(p.due?`<span class="chip">📅 ${esc(dueLabel(p.due))}</span>`:'')+
     (p.prio?`<span class="chip">⚑ ${PRIO[p.prio]}</span>`:'')+(p.who?`<span class="chip">⏳ 等 ${esc(p.who)}</span>`:'')+p.tags.map(g=>`<span class="chip">#${esc(g)}</span>`).join('');
@@ -509,6 +531,8 @@ function addFromInput(){
   if(!VIEWS[tab].f(records().find(r=>r.id===item.id)||{}))toast(`已新增（在「${item.who?'等別人':'全部未完成'}」）`);
 }
 $('qa').addEventListener('input',renderHint);
+$('qaHint').addEventListener('click',e=>{const b=e.target.closest('button[data-qtag]');if(!b)return;
+  $('qa').value=$('qa').value.replace(/#([^\s#!@]*)$/,'#'+b.dataset.qtag+' ');$('qa').focus();renderHint()});
 $('qa').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFromInput()});
 $('qaBtn').onclick=addFromInput;
 $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
@@ -550,8 +574,18 @@ function openEdit(r){
   $('edTtlWrap').innerHTML=r.manual?`<input id="edTitle">`:`<div class="ro">${linkKeys(r.title)}</div>`;
   if(r.manual)$('edTitle').value=r.title;
   $('edDue').value=r.due||'';$('edPrio').value=r.prio||'';$('edWho').value=r.who||'';$('edTags').value=(r.tags||[]).join(' ');$('edNote').value=r.note||'';
+  $('whoList').innerHTML=knownWho().map(w=>`<option value="${esc(w)}">`).join('');
+  renderTagChips();
   $('dlgEdit').showModal();
 }
+function renderTagChips(){
+  const cur=new Set($('edTags').value.trim().split(/\s+/).filter(Boolean)), all=knownTags();
+  $('edTagChips').innerHTML=all.length?`<span class="lbl">用過的標籤（點一下加入 / 移除）：</span>`+all.map(t=>`<button type="button" data-etag="${esc(t)}" class="${cur.has(t)?'on':''}">#${esc(t)}</button>`).join(''):'';
+}
+$('edTags').addEventListener('input',renderTagChips);
+$('edTagChips').addEventListener('click',e=>{const b=e.target.closest('button[data-etag]');if(!b)return;
+  const t=b.dataset.etag, cur=$('edTags').value.trim().split(/\s+/).filter(Boolean);
+  $('edTags').value=(cur.includes(t)?cur.filter(x=>x!==t):[...cur,t]).join(' ');renderTagChips()});
 $('edCancel').onclick=()=>$('dlgEdit').close();
 $('edOk').onclick=()=>{
   const r=editing;if(!r)return;
