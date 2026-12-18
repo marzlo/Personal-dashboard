@@ -203,7 +203,8 @@ def load_lessons():
             "tags": as_list(meta.get("tags")), "keys": as_list(meta.get("keys")),
             "todos": as_list(meta.get("todos")),
             "next": (nxt.group(1).strip() if nxt else "")[:400],
-            "html": _md(body), "text": body,
+            # images are written as img/x.png (so they also show on GitHub); the page serves them from lessons/img/
+            "html": re.sub(r'(<img[^>]*src=")(?:\./)?img/', r'\1lessons/img/', _md(body)), "text": body,
         })
     out.sort(key=lambda x: x["date"], reverse=True)
     return out
@@ -246,6 +247,9 @@ def main():
         "lessons": load_lessons(),
     }
     os.makedirs("site", exist_ok=True)
+    if os.path.isdir(os.path.join(LESSON_DIR, "img")):
+        import shutil
+        shutil.copytree(os.path.join(LESSON_DIR, "img"), os.path.join("site", LESSON_DIR, "img"), dirs_exist_ok=True)
     with open("site/data.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     with open(TEMPLATE, encoding="utf-8") as f:

@@ -104,6 +104,7 @@
   .lbody{font-size:13.5px;margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
   .lbody h2{font-size:14px;margin:10px 0 4px} .lbody p,.lbody ul,.lbody ol{margin:4px 0} .lbody ul,.lbody ol{padding-left:20px}
   .lbody table{border-collapse:collapse} .lbody td,.lbody th{border:1px solid var(--line);padding:3px 6px}
+  .lbody img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#fff;cursor:zoom-in}
   .lbody code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px}
   .lk-l{color:var(--pin)!important}
   .modes{display:flex;gap:10px;margin:4px 0 12px}
@@ -605,6 +606,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab
 $('srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;srcF=b.dataset.src;store.set('pd-src',srcF);render()});
 $('out').addEventListener('click',e=>{
   const lk=e.target.closest('a[data-lesson]');if(lk){e.preventDefault();openLesson(lk.dataset.lesson);return}
+  const im=e.target.closest('.lbody img');if(im){window.open(im.src,'_blank');return}
   const tg=e.target.closest('button[data-ltag]');if(tg){lTag=tg.dataset.ltag;render();return}
   const tpb=e.target.closest('button[data-topic]');if(tpb){topicTag=tpb.dataset.topic;store.set('pd-topic',topicTag);render();return}
   const b=e.target.closest('button[data-a]');if(!b)return;
