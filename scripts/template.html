@@ -106,6 +106,14 @@
   .lbody table{border-collapse:collapse} .lbody td,.lbody th{border:1px solid var(--line);padding:3px 6px}
   .lbody code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px}
   .lk-l{color:var(--pin)!important}
+  .modes{display:flex;gap:10px;margin:4px 0 12px}
+  .modes button{flex:0 0 auto;min-width:150px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:12px;padding:10px 22px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:center}
+  .modes button:hover{border-color:var(--blue);color:var(--ink)}
+  .modes button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .modes .n{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;background:var(--line);color:var(--ink);font-size:12px}
+  .modes button.on .n{background:rgba(255,255,255,.25);color:#fff}
+  .modes .n.hot{background:var(--err);color:#fff}
+  body.mode-lessons .add, body.mode-lessons #tabs, body.mode-lessons #srcBtns{display:none}
   .viewbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
   .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
   .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -131,6 +139,7 @@
   <div class="links" id="links"></div>
   <div id="banners"></div>
 
+  <div class="modes" id="modes"></div>
   <div class="add">
     <div class="line"><input id="qa" autocomplete="off" placeholder="新增待辦… 例：明天 !h #CPAA @Santosh 追 BSP R8 的 ICS reset NR1LT-7747"><button class="tbtn primary" id="qaBtn">新增</button></div>
     <div class="hint" id="qaHint"></div>
@@ -334,6 +343,8 @@ function setSaving(){$('saving').textContent=pending?'儲存中…':(docLive?'�
 
 /* ---------- views ---------- */
 let tab=store.get('pd-tab')||'today', srcF=store.get('pd-src')||'', q='';
+let mode=store.get('pd-mode')==='lessons'||tab==='lessons'?'lessons':'todo';   // top level: To do / 經驗
+if(tab==='lessons')tab='today';
 let board=store.get('pd-board')!=='0';   // groups side by side (default) or stacked
 const isOpen=r=>!r.done;
 const awake=r=>!r.snooze||r.snooze<=TODAY;
@@ -344,8 +355,8 @@ const VIEWS={
   all:{name:'全部未完成',f:r=>isOpen(r)&&awake(r)},
   later:{name:'已延後',f:r=>isOpen(r)&&!awake(r)},
   done:{name:'已完成',f:r=>r.done},
-  lessons:{name:'📘 經驗',f:r=>r.lesson==='todo'&&!L_BY_TODO[r.id]},
 };
+const LESSON_QUEUE=r=>r.lesson==='todo'&&!L_BY_TODO[r.id];
 function sortRecs(a,b){
   if(a.pin!==b.pin)return a.pin?-1:1;
   const da=a.due||'9999', db=b.due||'9999';
@@ -417,7 +428,11 @@ function render(){
     return `<button data-tab="${k}" class="${k===tab?'on':''}">${v.name}<span class="n ${hot?'hot':''}">${n}</span></button>`}).join('');
   $('srcBtns').innerHTML=[['','全部'],...Object.entries(SRC)].map(([k,v])=>
     `<button class="srcbtn ${srcF===k?'on':''}" data-src="${k}">${v} ${all.filter(r=>(!k||r.src===k)&&VIEWS[tab].f(r)).length}</button>`).join(' ');
-  if(tab==='lessons'){renderLessons(base);return}
+  const late=base.some(r=>VIEWS.today.f(r)&&r.due&&r.due<TODAY), nOpen=base.filter(VIEWS.all.f).length, nQ=base.filter(LESSON_QUEUE).length;
+  $('modes').innerHTML=`<button data-mode="todo" class="${mode==='todo'?'on':''}">✅ To do <span class="n ${late?'hot':''}">${nOpen}</span></button>`+
+    `<button data-mode="lessons" class="${mode==='lessons'?'on':''}">📘 經驗 <span class="n">${LESSONS.length}</span>${nQ?`<span class="n hot">待整理 ${nQ}</span>`:''}</button>`;
+  document.body.classList.toggle('mode-lessons',mode==='lessons');
+  if(mode==='lessons'){renderLessons(base);return}
   let rows=base.filter(VIEWS[tab].f);
   rows=tab==='done'?rows.sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,200):rows.sort(sortRecs);
   if(!rows.length){$('out').innerHTML=`<div class="empty">${tab==='today'?'今天沒有到期的待辦 🎉':'這裡沒有項目'}</div>`;return}
@@ -426,7 +441,7 @@ function render(){
   const groups=[...gm.values()];
   if(tab==='all'){const ord=Object.values(SRC);groups.sort((a,b)=>ord.indexOf(a.g)-ord.indexOf(b.g))}
   if(tab==='wait')groups.sort((a,b)=>b.rows.length-a.rows.length||a.g.localeCompare(b.g));
-  const sec=g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(rowHtml).join('')}</div>`;
+  const sec=g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(r=>rowHtml(r)).join('')}</div>`;
   $('out').innerHTML=board&&groups.length>1?`<div class="board">${groups.map(g=>`<div class="col">${sec(g)}</div>`).join('')}</div>`:groups.map(sec).join('');
 }
 function renderBanners(){
@@ -462,7 +477,7 @@ function suggestions(base){
   return out.sort((a,b)=>b.score-a.score||String(b.r.doneAt).localeCompare(String(a.r.doneAt))).slice(0,20);
 }
 function renderLessons(base){
-  const queue=base.filter(VIEWS.lessons.f).sort(sortRecs), sug=suggestions(base);
+  const queue=base.filter(LESSON_QUEUE).sort(sortRecs), sug=suggestions(base);
   const tags=[...new Set(LESSONS.flatMap(l=>l.tags||[]))].sort();
   const lib=LESSONS.filter(l=>(!lTag||(l.tags||[]).includes(lTag))&&(!q||q.toLowerCase().split(/\s+/).every(w=>[l.title,l.text,(l.tags||[]).join(' '),(l.keys||[]).join(' ')].join(' ').toLowerCase().includes(w))));
   const card=l=>`<details class="lcard" id="L-${esc(l.id)}"><summary>${esc(l.title)}</summary>
@@ -479,7 +494,7 @@ function renderLessons(base){
   $('out').innerHTML=board?`<div class="board">${secs.map(x=>`<div class="col ${x.wide?'wide':''}">${sec(x)}</div>`).join('')}</div>`:secs.map(sec).join('');
 }
 function openLesson(id){
-  tab='lessons';store.set('pd-tab',tab);lTag='';q='';$('q').value='';render();
+  mode='lessons';store.set('pd-mode',mode);lTag='';q='';$('q').value='';render();
   const el=document.getElementById('L-'+id);if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}
 }
 
@@ -582,6 +597,7 @@ $('btnUpdate').onclick=async()=>{
     toast('等太久了，請稍後重新整理',true);
   }finally{btn.disabled=false;btn.textContent='⟳ 更新資料'}
 };
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(!b)return;mode=b.dataset.mode;store.set('pd-mode',mode);render();window.scrollTo({top:0})});
 $('btnView').onclick=()=>{board=!board;store.set('pd-board',board?'1':'0');render()};
 $('btnTheme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;store.set('pd-theme',t)};
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();$('qa').focus()}});
