@@ -24,6 +24,7 @@ scripts/fetch_sources.py                 # 抓 RAR / SYS2 / CPAA / Jira，以及
 scripts/build_dashboard.py               # 套規則變成 inbox 項目，嵌進 template.html -> site/index.html
 scripts/template.html                    # 頁面（要改外觀改這支）
 todos.json                               # 手動待辦 + 對自動項目的覆寫 + 自訂連結（頁面直接寫回這個檔）
+lessons/                                 # 經驗，一則一個 markdown
 ```
 
 ### 自動項目和手動編輯不會互相覆蓋
@@ -47,6 +48,14 @@ todos.json                               # 手動待辦 + 對自動項目的覆�
 - 快速連結：上方固定有 CPAA / RAR / SYS2 / 個人待辦的 Dashboard、Repo、Actions 連結；按「＋ 連結」可以自己加
   （貼 GitHub repo 例如 `marzlo/xxx` 會自動帶出三個連結，其他網址就是一般連結），存在 `todos.json` 的 `links`
 - 按 `/` 直接跳到新增輸入框
+
+## 📘 經驗（lessons learned）
+
+- 每則經驗是 `lessons/YYYY-MM-DD-slug.md`（格式見 `lessons/_template.md`），推上 main 就會重建。
+- 待辦每一列的 📘：標記「之後要整理成經驗」，會出現在「📘 經驗 → 待整理」。
+- 「💡 建議整理」：最近 30 天完成、且逾期才完成 / 等過別人 / 有備註 / 高優先的項目，以及卡很久的項目；🙈 表示不用整理。
+- 經驗檔的 `keys`、`todos` 會讓相關待辦顯示「📘 經驗」連結。
+- 每次建置都會把 `site/data.json` 存到 `snapshot` 分支，讓 Claude 在對話裡讀得到目前的待辦和經驗，用來建議要整理什麼。
 
 ## 第一次設定（只要做一次）
 
