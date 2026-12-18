@@ -118,6 +118,17 @@
   .tagchips button{border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;padding:1px 9px;font-size:12px;cursor:pointer}
   .tagchips button:hover{border-color:var(--blue);color:var(--ink)} .tagchips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
   .tagchips .lbl{font-size:12px;color:var(--mute);align-self:center;margin-right:2px}
+  .topic{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.2fr);gap:12px;align-items:start}
+  body:not(.boardmode) .topic{grid-template-columns:1fr}
+  .topic .pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 10px 10px}
+  .topic .pane h3{margin:0 -10px 8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .topic .ctx{position:sticky;top:8px}
+  .topic textarea{width:100%;min-height:220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13.5px;resize:vertical}
+  .topic .sub{font-size:12px;color:var(--mute);margin:4px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ai{font-size:13.5px;background:var(--soft);border-radius:8px;padding:8px 12px}
+  .ai h4{font-size:13.5px;margin:8px 0 2px} .ai ul{margin:2px 0;padding-left:20px} .ai p{margin:4px 0}
+  .tagsel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  details.donebox summary{cursor:pointer;color:var(--mute);font-size:13px;margin:8px 0 4px}
   .viewbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
   .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
   .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -273,7 +284,7 @@ function renderHint(){
 
 /* ---------- data: todos.json (hand-written items + overrides of aggregated items) ---------- */
 let doc=normalize(DATA&&DATA.todos), docLive=false;
-function normalize(d){d=d&&typeof d==='object'?d:{};d.items=Array.isArray(d.items)?d.items:[];d.links=Array.isArray(d.links)?d.links:[];d.over=d.over&&typeof d.over==='object'?d.over:{};return d}
+function normalize(d){d=d&&typeof d==='object'?d:{};d.items=Array.isArray(d.items)?d.items:[];d.links=Array.isArray(d.links)?d.links:[];d.topics=d.topics&&typeof d.topics==='object'?d.topics:{};d.over=d.over&&typeof d.over==='object'?d.over:{};return d}
 const INBOX=(DATA&&DATA.inbox)||[], KEYS=(DATA&&DATA.keys)||{}, SOURCES=(DATA&&DATA.sources)||{};
 const LESSONS=(DATA&&DATA.lessons)||[], L_BY_KEY={}, L_BY_TODO={};
 for(const l of LESSONS){(l.keys||[]).forEach(k=>(L_BY_KEY[k]=L_BY_KEY[k]||[]).push(l));(l.todos||[]).forEach(t=>(L_BY_TODO[t]=L_BY_TODO[t]||[]).push(l))}
@@ -377,7 +388,9 @@ const VIEWS={
   all:{name:'全部未完成',f:r=>isOpen(r)&&awake(r)},
   later:{name:'已延後',f:r=>isOpen(r)&&!awake(r)},
   done:{name:'已完成',f:r=>r.done},
+  tags:{name:'🏷 依標籤',f:r=>isOpen(r)&&(r.tags||[]).some(t=>USER_TAGS.has(t))},
 };
+let USER_TAGS=new Set();   // tags you set yourself (not the automatic Epic / Bug / Pretest ones); refreshed in render()
 const LESSON_QUEUE=r=>r.lesson==='todo'&&!L_BY_TODO[r.id];
 function sortRecs(a,b){
   if(a.pin!==b.pin)return a.pin?-1:1;
@@ -443,6 +456,7 @@ function render(){
   renderLinks();
   document.body.classList.toggle('boardmode',board);
   $('btnView').textContent=board?'▤ 改成直向':'▥ 改成橫向';
+  USER_TAGS=new Set(knownTags());
   const all=records();
   const base=all.filter(r=>(!srcF||r.src===srcF)&&matchQ(r));
   $('tabs').innerHTML=Object.entries(VIEWS).map(([k,v])=>{
@@ -455,6 +469,7 @@ function render(){
     `<button data-mode="lessons" class="${mode==='lessons'?'on':''}">📘 經驗 <span class="n">${LESSONS.length}</span>${nQ?`<span class="n hot">待整理 ${nQ}</span>`:''}</button>`;
   document.body.classList.toggle('mode-lessons',mode==='lessons');
   if(mode==='lessons'){renderLessons(base);return}
+  if(tab==='tags'){renderTopic(base);return}
   let rows=base.filter(VIEWS[tab].f);
   rows=tab==='done'?rows.sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,200):rows.sort(sortRecs);
   if(!rows.length){$('out').innerHTML=`<div class="empty">${tab==='today'?'今天沒有到期的待辦 🎉':'這裡沒有項目'}</div>`;return}
@@ -465,6 +480,56 @@ function render(){
   if(tab==='wait')groups.sort((a,b)=>b.rows.length-a.rows.length||a.g.localeCompare(b.g));
   const sec=g=>`<h3 class="${g.g==='逾期'?'overdue':''}">${esc(g.g)} <span class="cnt">${g.rows.length}</span></h3><div class="list">${g.rows.map(r=>rowHtml(r)).join('')}</div>`;
   $('out').innerHTML=board&&groups.length>1?`<div class="board">${groups.map(g=>`<div class="col">${sec(g)}</div>`).join('')}</div>`:groups.map(sec).join('');
+}
+/* ---------- by tag: the to-dos of one tag + their background (your notes, AI summary) ---------- */
+let topicTag=store.get('pd-topic')||'';
+const topicDraft={};   // unsaved text survives re-renders (e.g. ticking a to-do while writing)
+function mdLite(t){   // enough markdown for the summaries: ## / ### headings, - bullets, **bold**, Jira keys
+  const out=[];let list=false;
+  for(const raw of String(t||'').split('\n')){
+    const line=raw.trimEnd();
+    const li=line.match(/^\s*[-*]\s+(.*)$/), h=line.match(/^#{2,4}\s+(.*)$/);
+    if(!li&&list){out.push('</ul>');list=false}
+    if(li){if(!list){out.push('<ul>');list=true}out.push('<li>'+inl(li[1])+'</li>')}
+    else if(h)out.push('<h4>'+inl(h[1])+'</h4>');
+    else if(line.trim())out.push('<p>'+inl(line)+'</p>');
+  }
+  if(list)out.push('</ul>');
+  return out.join('');
+  function inl(x){return linkKeys(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}
+}
+function renderTopic(base){
+  const tags=knownTags().filter(t=>records().some(r=>(r.tags||[]).includes(t)));
+  if(!tags.length){$('out').innerHTML='<div class="empty">還沒有標籤。在待辦上加標籤（例如 #J3U/J1U）後，這裡就能把同一個主題的待辦放在一起看。</div>';return}
+  if(!tags.includes(topicTag))topicTag=tags[0];
+  const count=t=>base.filter(r=>isOpen(r)&&(r.tags||[]).includes(t)).length;
+  const sel=`<div class="tagsel">${tags.map(t=>`<button class="srcbtn ${t===topicTag?'on':''}" data-topic="${esc(t)}">#${esc(t)} ${count(t)}</button>`).join('')}</div>`;
+  const mine=base.filter(r=>(r.tags||[]).includes(topicTag));
+  const open=mine.filter(isOpen).sort(sortRecs), done=mine.filter(r=>r.done).sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt)));
+  const tp=doc.topics[topicTag]||{};
+  const lessons=LESSONS.filter(l=>(l.tags||[]).includes(topicTag));
+  const fmt=iso=>{if(!iso)return '';const d=new Date(iso);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+  $('out').innerHTML=sel+`<div class="topic">
+    <div class="pane"><h3>#${esc(topicTag)} 的待辦 <span class="cnt">${open.length}</span></h3>
+      <div class="list">${open.map(r=>rowHtml(r)).join('')||'<div class="empty">沒有未完成的待辦</div>'}</div>
+      ${done.length?`<details class="donebox"><summary>已完成 ${done.length}</summary><div class="list">${done.map(r=>rowHtml(r)).join('')}</div></details>`:''}
+    </div>
+    <div class="pane ctx"><h3>🧭 脈絡</h3>
+      <div class="sub"><b>📝 來龍去脈（自己寫）</b>${tp.note_at?`<span>最後更新 ${fmt(tp.note_at)}</span>`:''}</div>
+      <textarea id="topicNote" placeholder="這個主題的背景、目前卡在哪、誰負責什麼、做過的決定…&#10;例：&#10;- 12/18 跟中科開會，範疇還沒定&#10;- Flextech 合約要等 Bench 數量確定">${esc(topicDraft[topicTag]??tp.note??'')}</textarea>
+      <div class="sub"><button class="tbtn primary" id="topicSave">儲存</button><span id="topicDirty"></span></div>
+      <div class="sub" style="margin-top:14px"><b>🤖 AI 摘要</b>${tp.ai_at?`<span>由 Claude 產生於 ${fmt(tp.ai_at)}</span>`:''}</div>
+      ${tp.ai?`<div class="ai">${mdLite(tp.ai)}</div>`:''}
+      <div class="sub">在 Claude 說「<b>更新 #${esc(topicTag)} 的脈絡摘要</b>」，Claude 會讀這些待辦、你寫的來龍去脈、相關 Jira 票和經驗，整理成摘要放在這裡。<button class="tbtn" id="topicCopy">📋 複製這句</button></div>
+      ${lessons.length?`<div class="sub" style="margin-top:14px"><b>📘 相關經驗</b></div>${lessons.map(l=>`<div><a href="#" class="lk-l" data-lesson="${esc(l.id)}">📘 ${esc(l.title)}</a></div>`).join('')}`:''}
+    </div></div>`;
+  const ta=$('topicNote'), orig=tp.note||'';
+  const dirty=()=>{$('topicDirty').textContent=ta.value!==orig?'尚未儲存':''};dirty();
+  ta.oninput=()=>{const tag=topicTag;if(ta.value!==orig)topicDraft[tag]=ta.value;else delete topicDraft[tag];dirty()};
+  $('topicSave').onclick=()=>{const tag=topicTag, v=ta.value.trim(), now=new Date().toISOString();delete topicDraft[tag];
+    commit(d=>{d.topics=d.topics||{};const t=d.topics[tag]||{};if(v){t.note=v;t.note_at=now}else{delete t.note;delete t.note_at}
+      if(Object.keys(t).length)d.topics[tag]=t;else delete d.topics[tag]},'Topic note: #'+tag);toast('已儲存')};
+  $('topicCopy').onclick=()=>{const t=`更新 #${topicTag} 的脈絡摘要`;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('已複製：'+t),()=>toast(t))};
 }
 function renderBanners(){
   const b=[];
@@ -541,6 +606,7 @@ $('srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-
 $('out').addEventListener('click',e=>{
   const lk=e.target.closest('a[data-lesson]');if(lk){e.preventDefault();openLesson(lk.dataset.lesson);return}
   const tg=e.target.closest('button[data-ltag]');if(tg){lTag=tg.dataset.ltag;render();return}
+  const tpb=e.target.closest('button[data-topic]');if(tpb){topicTag=tpb.dataset.topic;store.set('pd-topic',topicTag);render();return}
   const b=e.target.closest('button[data-a]');if(!b)return;
   const id=b.closest('.row').dataset.id, r=records().find(x=>x.id===id);if(!r)return;
   const a=b.dataset.a;
