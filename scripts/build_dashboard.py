@@ -154,6 +154,61 @@ def jira_items(issues):
             for i in issues]
 
 
+# ---------------------------------------------------------------- lessons learned
+LESSON_DIR = "lessons"
+
+
+def _front_matter(text):
+    """--- key: value / key: [a, b] --- header (a small YAML subset, no dependency needed)"""
+    meta, body = {}, text
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", text, re.S)
+    if m:
+        body = m.group(2)
+        for line in m.group(1).splitlines():
+            if ":" not in line or line.lstrip().startswith("#"):
+                continue
+            k, v = line.split(":", 1)
+            v = v.strip()
+            if v.startswith("[") and v.endswith("]"):
+                v = [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
+            else:
+                v = v.strip("'\"")
+            meta[k.strip()] = v
+    return meta, body
+
+
+def _md(body):
+    try:
+        import markdown
+        return markdown.markdown(body, extensions=["tables", "fenced_code", "sane_lists"])
+    except ImportError:
+        import html
+        return "<pre>" + html.escape(body) + "</pre>"
+
+
+def load_lessons():
+    out = []
+    if not os.path.isdir(LESSON_DIR):
+        return out
+    for fn in sorted(os.listdir(LESSON_DIR)):
+        if not fn.endswith(".md") or fn.startswith("_") or fn.lower() == "readme.md":
+            continue
+        with open(os.path.join(LESSON_DIR, fn), encoding="utf-8") as f:
+            meta, body = _front_matter(f.read())
+        as_list = lambda v: v if isinstance(v, list) else [x for x in re.split(r"[,\s]+", v or "") if x]
+        nxt = re.search(r"##\s*下次怎麼做\s*\n(.*?)(?:\n##\s|\Z)", body, re.S)
+        out.append({
+            "id": fn[:-3], "file": f"{LESSON_DIR}/{fn}",
+            "title": meta.get("title") or fn[:-3], "date": meta.get("date", ""),
+            "tags": as_list(meta.get("tags")), "keys": as_list(meta.get("keys")),
+            "todos": as_list(meta.get("todos")),
+            "next": (nxt.group(1).strip() if nxt else "")[:400],
+            "html": _md(body), "text": body,
+        })
+    out.sort(key=lambda x: x["date"], reverse=True)
+    return out
+
+
 def main():
     with open("raw_sources.json", encoding="utf-8") as f:
         raw = json.load(f)
@@ -188,6 +243,7 @@ def main():
         "keys": {k: {"status": v.get("status"), "cat": v.get("cat"), "summary": v.get("summary")}
                  for k, v in keys.items()},
         "todos": todos,            # snapshot for visitors without a token
+        "lessons": load_lessons(),
     }
     os.makedirs("site", exist_ok=True)
     with open("site/data.json", "w", encoding="utf-8") as f:
@@ -200,7 +256,7 @@ def main():
     by = {}
     for it in uniq:
         by[it["src"]] = by.get(it["src"], 0) + 1
-    print(f"{len(uniq)} inbox items {by} -> site/index.html")
+    print(f"{len(uniq)} inbox items {by}, {len(data['lessons'])} lessons -> site/index.html")
 
 
 if __name__ == "__main__":

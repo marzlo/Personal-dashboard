@@ -93,6 +93,19 @@
   .board .acts{flex-direction:column;opacity:.5}
   .board .acts button{font-size:13px;padding:1px 3px}
   .board .act{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .board .col.wide{flex:2 0 420px;max-width:none}
+  .why{font-size:12px;color:var(--warn);margin-top:2px}
+  .lmeta{font-size:12px;color:var(--mute);margin-top:2px}
+  .lcard{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--pin);border-radius:8px;padding:8px 12px}
+  .lcard summary{cursor:pointer;font-weight:600;list-style:none} .lcard summary::-webkit-details-marker{display:none}
+  .lcard summary::before{content:'▸ ';color:var(--mute)} .lcard[open] summary::before{content:'▾ '}
+  .lcard .next{font-size:12.5px;margin-top:4px;padding:4px 8px;border-radius:6px;background:var(--soft);white-space:pre-wrap}
+  .lcard[open] .next{display:none}
+  .lbody{font-size:13.5px;margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+  .lbody h2{font-size:14px;margin:10px 0 4px} .lbody p,.lbody ul,.lbody ol{margin:4px 0} .lbody ul,.lbody ol{padding-left:20px}
+  .lbody table{border-collapse:collapse} .lbody td,.lbody th{border:1px solid var(--line);padding:3px 6px}
+  .lbody code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  .lk-l{color:var(--pin)!important}
   .viewbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
   .links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:stretch}
   .lk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;gap:8px;align-items:center}
@@ -231,19 +244,28 @@ function renderHint(){
 let doc=normalize(DATA&&DATA.todos), docLive=false;
 function normalize(d){d=d&&typeof d==='object'?d:{};d.items=Array.isArray(d.items)?d.items:[];d.links=Array.isArray(d.links)?d.links:[];d.over=d.over&&typeof d.over==='object'?d.over:{};return d}
 const INBOX=(DATA&&DATA.inbox)||[], KEYS=(DATA&&DATA.keys)||{}, SOURCES=(DATA&&DATA.sources)||{};
+const LESSONS=(DATA&&DATA.lessons)||[], L_BY_KEY={}, L_BY_TODO={};
+for(const l of LESSONS){(l.keys||[]).forEach(k=>(L_BY_KEY[k]=L_BY_KEY[k]||[]).push(l));(l.todos||[]).forEach(t=>(L_BY_TODO[t]=L_BY_TODO[t]||[]).push(l))}
+function lessonsFor(r){   // lessons that came from this to-do, or mention its Jira key(s)
+  const ks=new Set([r.key,...(String(r.title).match(KEY_RE)||[]),...(String(r.note||'').match(KEY_RE)||[])].filter(Boolean));
+  const out=new Map();
+  (L_BY_TODO[r.id]||[]).forEach(l=>out.set(l.id,l));
+  ks.forEach(k=>(L_BY_KEY[k]||[]).forEach(l=>out.set(l.id,l)));
+  return [...out.values()];
+}
 const INBOX_IDS=new Set(INBOX.map(i=>i.id));
 function records(){
   const out=[];
   for(const m of doc.items){
     out.push({id:m.id,src:'me',title:m.title,due:m.due||'',prio:m.prio||'',who:m.who||'',tags:m.tags||[],note:m.note||'',
-      pin:!!m.pin,snooze:m.snooze||'',done:!!m.done,doneAt:m.done||'',created:m.created||'',manual:true});
+      pin:!!m.pin,snooze:m.snooze||'',done:!!m.done,doneAt:m.done||'',created:m.created||'',lesson:m.lesson||'',manual:true});
   }
   for(const it of INBOX){
     const o=doc.over[it.id]||{};
     const pick=(k,def)=>Object.prototype.hasOwnProperty.call(o,k)?o[k]:def;
     out.push({...it,due:pick('due',it.due||''),prio:pick('prio',it.prio||''),who:pick('who',it.who||''),
       tags:pick('tags',it.tag?[it.tag]:[]),note:o.note||'',pin:!!o.pin,snooze:o.snooze||'',
-      done:!!o.done||!!it.srcDone,doneAt:o.done||(it.srcDone?'來源已結案':''),manual:false});
+      done:!!o.done||!!it.srcDone,doneAt:o.done||(it.srcDone?'來源已結案':''),lesson:o.lesson||'',manual:false});
   }
   return out;
 }
@@ -322,6 +344,7 @@ const VIEWS={
   all:{name:'全部未完成',f:r=>isOpen(r)&&awake(r)},
   later:{name:'已延後',f:r=>isOpen(r)&&!awake(r)},
   done:{name:'已完成',f:r=>r.done},
+  lessons:{name:'📘 經驗',f:r=>r.lesson==='todo'&&!L_BY_TODO[r.id]},
 };
 function sortRecs(a,b){
   if(a.pin!==b.pin)return a.pin?-1:1;
@@ -343,12 +366,12 @@ function linkKeys(s){
   return esc(s).replace(KEY_RE,k=>{const st=KEYS[k];return `<a href="${JIRA}/browse/${k}" target="_blank" rel="noopener">${k}</a>`+
     (st&&st.status?`<span class="kst ${st.cat==='done'?'done':''}">${esc(st.status)}</span>`:'')});
 }
-function rowHtml(r){
+function rowHtml(r,why){
   const late=r.due&&r.due<TODAY&&!r.done, today=r.due===TODAY;
   const keyPart=r.key&&!String(r.title).includes(r.key)?`<a href="${r.url||JIRA+'/browse/'+r.key}" target="_blank" rel="noopener">${esc(r.key)} ↗</a>`:
     (!r.key&&r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${r.url.includes('CPAA_Dash')?'CPAA Dashboard':'開啟'} ↗</a>`:'');
   const meta=[
-    r.due?`<span class="due ${late?'late':today?'today':''}">📅 ${esc(dueLabel(r.due))}</span>`:'',
+    r.due?`<span class="due ${late?'late':today?'today':''}">📅 ${esc(r.done?dueLabel(r.due).replace(/・逾期.*$/,''):dueLabel(r.due))}</span>`:'',
     r.who?`<span>⏳ 等 ${esc(r.who)}</span>`:'',
     keyPart,
     r.status?`<span>狀態：${esc(r.status)}</span>`:'',
@@ -357,6 +380,7 @@ function rowHtml(r){
     ...(r.tags||[]).map(g=>`<span>#${esc(g)}</span>`),
     r.snooze&&r.snooze>TODAY?`<span>⏰ 延後到 ${esc(dueLabel(r.snooze))}</span>`:'',
     r.srcDone?`<span style="color:var(--done)">✔ 來源已結案</span>`:'',
+    ...lessonsFor(r).map(l=>`<a href="#" class="lk-l" data-lesson="${esc(l.id)}">📘 ${esc(l.title)}</a>`),
   ].filter(Boolean).join('');
   const bugKeys=r.keys&&r.keys.length?`<div class="act">${r.keys.slice(0,30).map(k=>`<a href="${JIRA}/browse/${k}" target="_blank" rel="noopener">${k}</a>`).join(' · ')}${r.keys.length>30?' …':''}</div>`:'';
   return `<div class="row src-${r.src} ${r.done?'done':''}" data-id="${esc(r.id)}">
@@ -366,11 +390,14 @@ function rowHtml(r){
       ${meta?`<div class="meta">${meta}</div>`:''}
       ${r.act?`<div class="act">→ ${esc(r.act)}</div>`:''}${bugKeys}
       ${r.note?`<div class="note">${linkKeys(r.note)}</div>`:''}
+      ${why?`<div class="why">💡 ${esc(why)}</div>`:''}
     </div>
     <div class="acts">
       <button data-a="pin" class="${r.pin?'on':''}" title="${r.pin?'取消釘選':'釘選到今天'}">📌</button>
       <button data-a="snooze" title="延後">⏰</button>
       <button data-a="edit" title="編輯期限 / 優先度 / 等誰 / 備註">✎</button>
+      <button data-a="lesson" class="${r.lesson==='todo'?'on':''}" title="${r.lesson==='todo'?'取消「要整理成經驗」':'標記：之後要整理成經驗'}">📘</button>
+      ${why?`<button data-a="skipL" title="這項不用整理，不再建議">🙈</button>`:''}
       <button data-a="del" title="刪除" ${r.manual?'':'disabled'}>🗑</button>
     </div></div>`;
 }
@@ -390,6 +417,7 @@ function render(){
     return `<button data-tab="${k}" class="${k===tab?'on':''}">${v.name}<span class="n ${hot?'hot':''}">${n}</span></button>`}).join('');
   $('srcBtns').innerHTML=[['','全部'],...Object.entries(SRC)].map(([k,v])=>
     `<button class="srcbtn ${srcF===k?'on':''}" data-src="${k}">${v} ${all.filter(r=>(!k||r.src===k)&&VIEWS[tab].f(r)).length}</button>`).join(' ');
+  if(tab==='lessons'){renderLessons(base);return}
   let rows=base.filter(VIEWS[tab].f);
   rows=tab==='done'?rows.sort((a,b)=>String(b.doneAt).localeCompare(String(a.doneAt))).slice(0,200):rows.sort(sortRecs);
   if(!rows.length){$('out').innerHTML=`<div class="empty">${tab==='today'?'今天沒有到期的待辦 🎉':'這裡沒有項目'}</div>`;return}
@@ -409,6 +437,52 @@ function renderBanners(){
   $('banners').innerHTML=b.join('');
 }
 
+/* ---------- lessons tab ---------- */
+let lTag='';
+const days=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+function suggestions(base){
+  const now=new Date().toISOString(), out=[];
+  for(const r of base){
+    if(r.lesson||lessonsFor(r).length)continue;
+    const why=[];
+    if(r.done&&/^\d{4}/.test(r.doneAt)&&days(r.doneAt,now)<=30){
+      if(r.due&&r.doneAt.slice(0,10)>r.due)why.push(`逾期 ${days(r.due,r.doneAt.slice(0,10))} 天才完成`);
+      if(r.manual&&r.created&&days(r.created,r.doneAt)>=14)why.push(`花了 ${days(r.created,r.doneAt)} 天`);
+      if(r.who)why.push('曾等 '+r.who);
+      if(r.note)why.push('有寫備註');
+      if(r.prio==='high')why.push('高優先');
+      if(/blocked|waiting/i.test(r.status||''))why.push('曾卡在 '+r.status);
+      if(why.length)out.push({r,why:'剛完成：'+why.join('、'),score:why.length+1});
+    }else if(!r.done){
+      if(r.manual&&r.who&&r.created&&days(r.created,now)>=21)why.push(`已經等 ${r.who} ${days(r.created,now)} 天`);
+      if(/blocked|waiting on external/i.test(r.status||'')&&r.due&&days(r.due,now)>=30)why.push(`${r.status}，逾期 ${days(r.due,now)} 天`);
+      if(why.length)out.push({r,why:'卡很久：'+why.join('、')+'（問題本身可能就是經驗）',score:why.length});
+    }
+  }
+  return out.sort((a,b)=>b.score-a.score||String(b.r.doneAt).localeCompare(String(a.r.doneAt))).slice(0,20);
+}
+function renderLessons(base){
+  const queue=base.filter(VIEWS.lessons.f).sort(sortRecs), sug=suggestions(base);
+  const tags=[...new Set(LESSONS.flatMap(l=>l.tags||[]))].sort();
+  const lib=LESSONS.filter(l=>(!lTag||(l.tags||[]).includes(lTag))&&(!q||q.toLowerCase().split(/\s+/).every(w=>[l.title,l.text,(l.tags||[]).join(' '),(l.keys||[]).join(' ')].join(' ').toLowerCase().includes(w))));
+  const card=l=>`<details class="lcard" id="L-${esc(l.id)}"><summary>${esc(l.title)}</summary>
+    <div class="lmeta">${esc(l.date)} ${(l.tags||[]).map(g=>`<span class="chip">#${esc(g)}</span>`).join('')}${(l.keys||[]).map(k=>`<a href="${JIRA}/browse/${esc(k)}" target="_blank" rel="noopener">${esc(k)}</a>`).join(' · ')}
+      · <a href="https://github.com/${GH_REPO}/blob/main/${esc(l.file)}" target="_blank" rel="noopener">原始檔 ↗</a></div>
+    ${l.next?`<div class="next">下次怎麼做：${esc(l.next)}</div>`:''}<div class="lbody">${l.html}</div></details>`;
+  const secs=[
+    {h:'📌 待整理',n:queue.length,body:queue.length?queue.map(r=>rowHtml(r)).join(''):'<div class="empty">在任何待辦上按 📘 就會出現在這裡。<br>之後在 Claude 說「整理待整理的經驗」。</div>'},
+    {h:'💡 建議整理',n:sug.length,body:sug.length?sug.map(x=>rowHtml(x.r,x.why)).join(''):'<div class="empty">目前沒有建議</div>'},
+    {h:'📚 經驗庫',n:lib.length,wide:true,body:(tags.length?`<div style="margin-bottom:6px">${['',...tags].map(g=>`<button class="srcbtn ${lTag===g?'on':''}" data-ltag="${esc(g)}">${g?'#'+esc(g):'全部'}</button>`).join(' ')}</div>`:'')+
+      (lib.length?lib.map(card).join(''):'<div class="empty">還沒有經驗。在 Claude 裡說「把這個整理成 lesson」開始。</div>')},
+  ];
+  const sec=x=>`<h3>${x.h} <span class="cnt">${x.n}</span></h3><div class="list">${x.body}</div>`;
+  $('out').innerHTML=board?`<div class="board">${secs.map(x=>`<div class="col ${x.wide?'wide':''}">${sec(x)}</div>`).join('')}</div>`:secs.map(sec).join('');
+}
+function openLesson(id){
+  tab='lessons';store.set('pd-tab',tab);lTag='';q='';$('q').value='';render();
+  const el=document.getElementById('L-'+id);if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}
+}
+
 /* ---------- interactions ---------- */
 function addFromInput(){
   const v=$('qa').value.trim();if(!v)return;
@@ -426,6 +500,8 @@ $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;store.set('pd-tab',tab);render()});
 $('srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;srcF=b.dataset.src;store.set('pd-src',srcF);render()});
 $('out').addEventListener('click',e=>{
+  const lk=e.target.closest('a[data-lesson]');if(lk){e.preventDefault();openLesson(lk.dataset.lesson);return}
+  const tg=e.target.closest('button[data-ltag]');if(tg){lTag=tg.dataset.ltag;render();return}
   const b=e.target.closest('button[data-a]');if(!b)return;
   const id=b.closest('.row').dataset.id, r=records().find(x=>x.id===id);if(!r)return;
   const a=b.dataset.a;
@@ -433,6 +509,8 @@ $('out').addEventListener('click',e=>{
   else if(a==='pin')commit(opPatch(id,{pin:r.pin?null:true}),'Pin: '+String(r.title).slice(0,60));
   else if(a==='snooze')openSnooze(b,id,r);
   else if(a==='edit')openEdit(r);
+  else if(a==='lesson'){commit(opPatch(id,{lesson:r.lesson==='todo'?null:'todo'}),'Lesson queue: '+String(r.title).slice(0,50));if(r.lesson!=='todo')toast('已加到「📘 經驗 → 待整理」')}
+  else if(a==='skipL')commit(opPatch(id,{lesson:'skip'}),'No lesson needed: '+String(r.title).slice(0,50));
   else if(a==='del'&&r.manual&&confirm('刪除「'+r.title+'」？'))commit(opDel(id),'Delete: '+String(r.title).slice(0,60));
 });
 /* snooze popover */

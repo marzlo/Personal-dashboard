@@ -10,10 +10,11 @@ on:
     branches: [main]
     paths:
       - 'scripts/**'
+      - 'lessons/**'
       - '.github/workflows/refresh-dashboard.yml'
 
 permissions:
-  contents: read
+  contents: write   # to save the data snapshot on the "snapshot" branch
   pages: write
   id-token: write
 
@@ -47,7 +48,18 @@ jobs:
         run: python scripts/fetch_sources.py
 
       - name: Build site/index.html
-        run: python scripts/build_dashboard.py
+        run: |
+          pip install -q markdown
+          python scripts/build_dashboard.py
+
+      # site/data.json is also kept as the only file on branch "snapshot", so Claude can read the
+      # current to-dos and lessons from a chat (via the GitHub API) when suggesting lessons to write.
+      - name: Save data snapshot to branch "snapshot"
+        run: |
+          mkdir /tmp/snap && cp site/data.json /tmp/snap/ && cd /tmp/snap
+          git init -q -b snapshot && git add data.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "snapshot $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" snapshot
 
       - uses: actions/upload-pages-artifact@v3
         with:
