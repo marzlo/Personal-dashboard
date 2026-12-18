@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-18T16:53:49.814Z",
+ "updated_at": "2026-12-18T16:54:25.089Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -22,7 +22,10 @@
   {
    "id": "m:mxt89kcidlgo",
    "title": "[J3U]Flextech討論合約的展開",
-   "created": "2026-12-18T16:53:49.506Z"
+   "created": "2026-12-18T16:53:49.506Z",
+   "due": "2026-12-23",
+   "prio": "mid",
+   "note": "例如要有幾個Bench\n這些都要看這次專案的內容細節才會知道"
   }
  ],
  "over": {
