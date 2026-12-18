@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-18T18:32:54.547Z",
+ "updated_at": "2026-12-18T18:33:05.914Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -37,7 +37,8 @@
    "id": "m:mxtbjyt3fp4u",
    "title": "CTC需要再兩個Bench",
    "created": "2026-12-18T18:25:53.655Z",
-   "note": "未來CTC如果要再測試R1L-R的情境，目前手上僅有兩台bench是不夠的。\n因為未來connectivity (TBM)會需要，這也是當初它們拿到兩台機器的原因 (預計TBM一月份的時候就會開始測試)\n台北應該是有多的bench，所以理論上可以寄出"
+   "note": "未來CTC如果要再測試R1L-R的情境，目前手上僅有兩台bench是不夠的。\n因為未來connectivity (TBM)會需要，這也是當初它們拿到兩台機器的原因 (預計TBM一月份的時候就會開始測試)\n台北應該是有多的bench，所以理論上可以寄出",
+   "due": "2026-12-23"
   }
  ],
  "over": {
