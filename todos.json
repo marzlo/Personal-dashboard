@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-21T00:24:53+00:00",
+ "updated_at": "2026-12-22T06:33:58.481Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -39,6 +39,11 @@
    "created": "2026-12-18T18:25:53.655Z",
    "note": "未來CTC如果要再測試R1L-R的情境，目前手上僅有兩台bench是不夠的。\n因為未來connectivity (TBM)會需要，這也是當初它們拿到兩台機器的原因 (預計TBM一月份的時候就會開始測試)\n台北應該是有多的bench，所以理論上可以寄出",
    "due": "2027-01-06"
+  },
+  {
+   "id": "m:mxybvtuqjzmk",
+   "title": "確認Harman提供的BT天線(給Silverbox)，有沒有提供線材 (告知Dean結果)",
+   "created": "2026-12-22T06:33:57.987Z"
   }
  ],
  "over": {
