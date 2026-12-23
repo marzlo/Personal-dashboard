@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-22T06:34:13.610Z",
+ "updated_at": "2026-12-23T07:46:51.131Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -44,7 +44,9 @@
    "id": "m:mxybvtuqjzmk",
    "title": "確認Harman提供的BT天線(給Silverbox)，有沒有提供線材 (告知Dean結果)",
    "created": "2026-12-22T06:33:57.987Z",
-   "due": "2026-12-23"
+   "due": "2026-12-23",
+   "who": "Lynn",
+   "note": "Harman沒有提供線材，Lynn說可能可以自己rework"
   }
  ],
  "over": {
