@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-23T07:46:51.131Z",
+ "updated_at": "2026-12-23T07:46:54.453Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -46,7 +46,8 @@
    "created": "2026-12-22T06:33:57.987Z",
    "due": "2026-12-23",
    "who": "Lynn",
-   "note": "Harman沒有提供線材，Lynn說可能可以自己rework"
+   "note": "Harman沒有提供線材，Lynn說可能可以自己rework",
+   "done": "2026-12-23T07:46:54.015Z"
   }
  ],
  "over": {
