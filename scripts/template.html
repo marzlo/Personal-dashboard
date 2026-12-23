@@ -162,7 +162,7 @@
   </div>
 
   <div class="tabs" id="tabs"></div>
-  <div class="bar"><input type="search" id="q" placeholder="搜尋標題、Jira key、備註、等誰…"><span id="srcBtns"></span><button class="viewbtn" id="btnView"></button></div>
+  <div class="bar"><input type="search" id="q" autocomplete="off" placeholder="搜尋標題、Jira key、備註、等誰…"><span id="srcBtns"></span><button class="viewbtn" id="btnView"></button></div>
   <div id="out"></div>
 </main>
 
@@ -593,7 +593,7 @@ function addFromInput(){
   const item={id:'m:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:p.title,created:new Date().toISOString()};
   if(p.due)item.due=p.due; if(p.prio)item.prio=p.prio; if(p.who)item.who=p.who; if(p.tags.length)item.tags=p.tags;
   commit(opAdd(item),'Add: '+p.title.slice(0,60));
-  $('qa').value='';renderHint();
+  $('qa').value='';renderHint();clearQ();
   if(!VIEWS[tab].f(records().find(r=>r.id===item.id)||{}))toast(`已新增（在「${item.who?'等別人':'全部未完成'}」）`);
 }
 $('qa').addEventListener('input',renderHint);
@@ -602,6 +602,9 @@ $('qaHint').addEventListener('click',e=>{const b=e.target.closest('button[data-q
 $('qa').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)addFromInput()});
 $('qaBtn').onclick=addFromInput;
 $('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
+// 搜尋不留：打開頁面、從上一頁/分頁恢復、新增或完成後都清空（瀏覽器會自己保留舊字）
+function clearQ(){if(!q&&!$('q').value)return;q='';$('q').value='';render()}
+addEventListener('pageshow',e=>{if(e.persisted)clearQ()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;store.set('pd-tab',tab);render()});
 $('srcBtns').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;srcF=b.dataset.src;store.set('pd-src',srcF);render()});
 $('out').addEventListener('click',e=>{
@@ -612,7 +615,7 @@ $('out').addEventListener('click',e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;
   const id=b.closest('.row').dataset.id, r=records().find(x=>x.id===id);if(!r)return;
   const a=b.dataset.a;
-  if(a==='done')commit(opPatch(id,{done:r.done?null:new Date().toISOString(),pin:null}),(r.done?'Reopen: ':'Done: ')+String(r.title).slice(0,60));
+  if(a==='done'){commit(opPatch(id,{done:r.done?null:new Date().toISOString(),pin:null}),(r.done?'Reopen: ':'Done: ')+String(r.title).slice(0,60));if(!r.done)clearQ()}
   else if(a==='pin')commit(opPatch(id,{pin:r.pin?null:true}),'Pin: '+String(r.title).slice(0,60));
   else if(a==='snooze')openSnooze(b,id,r);
   else if(a==='edit')openEdit(r);
@@ -734,6 +737,7 @@ $('lkUrl').onkeydown=e=>{if(e.key==='Enter')$('lkOk').click()};
 /* ---------- start ---------- */
 if(DATA&&DATA.generated){const g=new Date(DATA.generated);$('genAt').textContent=`資料更新時間：${g.getMonth()+1}/${g.getDate()} ${pad(g.getHours())}:${pad(g.getMinutes())}`}
 if(!VIEWS[tab])tab='today';
+$('q').value='';
 refreshTokenBtn();renderHint();renderBanners();render();loadLive();
 </script>
 </body>
