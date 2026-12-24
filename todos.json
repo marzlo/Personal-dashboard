@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-23T07:46:54.453Z",
+ "updated_at": "2026-12-24T04:47:40.448Z",
  "items": [
   {
    "id": "m:mxrx0cgwe75c",
@@ -48,6 +48,11 @@
    "who": "Lynn",
    "note": "Harman沒有提供線材，Lynn說可能可以自己rework",
    "done": "2026-12-23T07:46:54.015Z"
+  },
+  {
+   "id": "m:my12yttko1i9",
+   "title": "要請CTC (MI, Tonio)測試STR，抓log (要熄火後等五分鐘，再開啟) 可能五次",
+   "created": "2026-12-24T04:47:39.896Z"
   }
  ],
  "over": {
